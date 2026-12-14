@@ -6,42 +6,6 @@
   },
   "messages": [
     {
-      "id": "u-1797263816802",
-      "sender": "USER",
-      "text": "Call Amma",
-      "timestamp": "09:26 pm"
-    },
-    {
-      "id": "m-1797263816803",
-      "sender": "MAGNUS",
-      "text": "I still cannot access your cellular network to make calls, Sir. Shall I look up Amma's contact details for you instead?",
-      "timestamp": "09:26 pm"
-    },
-    {
-      "id": "u-1797263830660",
-      "sender": "USER",
-      "text": "Yes please",
-      "timestamp": "09:27 pm"
-    },
-    {
-      "id": "m-1797263830661",
-      "sender": "MAGNUS",
-      "text": "I do not have access to your contacts database yet, Sir. Please provide the number, and I will pull up whatever details I can find.",
-      "timestamp": "09:27 pm"
-    },
-    {
-      "id": "u-1797263852581",
-      "sender": "USER",
-      "text": "Save Amma as 8072035264",
-      "timestamp": "09:27 pm"
-    },
-    {
-      "id": "m-1797263852582",
-      "sender": "MAGNUS",
-      "text": "Amma's number has been securely logged to memory, Sir. How else may I assist you today?",
-      "timestamp": "09:27 pm"
-    },
-    {
       "id": "u-1797263862376",
       "sender": "USER",
       "text": "Call Amma",
@@ -244,6 +208,42 @@
       "sender": "MAGNUS",
       "text": "Opening YouTube, Sir.",
       "timestamp": "09:47 pm"
+    },
+    {
+      "id": "u-1797267534619",
+      "sender": "USER",
+      "text": "[Attached: 130003269_Project_Report.pdf] Tell about this report",
+      "timestamp": "10:28 pm"
+    },
+    {
+      "id": "m-1797267534620",
+      "sender": "MAGNUS",
+      "text": "Sir, here is a clear and concise summary of the project report for **\"Jalrakshak: Intelligent Irrigation Predictions System\"**, authored by Sanjana Ramesh as part of the ANNAM.AI program at IIT Ropar (2026-27):\n\n### **1. Executive Summary & Objective**\n* **Project Name:** Jalrakshak\n* **Purpose:** An intelligent, IoT-based decision-support dashboard designed to estimate crop water requirements (categorized into **Low, Medium, or High**) using crop, soil, weather, and field parameters.\n* **Key Constraint:** It acts purely as a decision-support prototype. It **does not** control pumps/valves, calculate exact water quantities, or replace physical farm validation.\n\n### **2. Dataset & Features**\n* **Core Training Dataset (`irrigation_prediction.csv`):** Contains 10,000 rows and 20 columns (19 input features + target label).\n* **Class Imbalance:** Highly skewed toward lower irrigation needs—**Low:** 58.64%, **Medium:** 38.00%, and **High:** only 3.36% (336 records).\n* **Auxiliary Datasets:** Includes supplementary files for crop recommendations, historical weather, indoor/output temperatures, and sensor history (plant-vase logs). It also integrates optionally with the **NASA POWER API** for real-time daily weather data.\n\n### **3. Methodology & Architecture**\n* **Data Preprocessing:** Missing numeric values are imputed using the median, while categorical features are imputed with the most frequent value and encoded.\n* **Dual Implementation:**\n  1. **Python Streamlit App (`app.py`):** Utilizes a **Random Forest Classifier** (`n_estimators=180`, balanced class weights) with an 80/20 train-test split and saves history via SQLite.\n  2. **Static Web App (`index.html`):** Runs a browser-based **K-Nearest Neighbors (KNN)** model (using 41 neighbors) with local storage history.\n* **Sensor Health Checks:** Employs rule-based diagnostics to flag stale, out-of-range, identical, or drifting probe readings.\n\n### **4. Performance & Results**\n* **Random Forest Model (Streamlit):** Achieved an overall accuracy of **98.05%** and a Macro F1 score of **0.9057**. However, predicting the **High-need** class remains challenging due to severe class imbalance (High-need recall was 59.7%).\n* **KNN Model (Static):** Achieved an accuracy of **73.7%** and a Macro F1 score of **0.477** on its holdout set.\n\n### **5. Resources & Deployment**\n* **Live Dashboard:** [Hosted on Render](https://jalrakshak-snce.onrender.com)\n* **GitHub Repository:** [Source Code](https://github.",
+      "timestamp": "10:28 pm"
+    },
+    {
+      "id": "u-1797267609586",
+      "sender": "USER",
+      "text": "Generate a pdf about Taj Mahal",
+      "timestamp": "10:30 pm"
+    },
+    {
+      "id": "m-1797267609587",
+      "sender": "MAGNUS",
+      "text": "PDF document on \"Taj Mahal\" synthesized and ready for download, Sir.",
+      "timestamp": "10:30 pm"
+    },
+    {
+      "id": "u-1797267643117",
+      "sender": "USER",
+      "text": "what to do to make you generate image",
+      "timestamp": "10:30 pm"
+    },
+    {
+      "id": "m-1797267643118",
+      "sender": "MAGNUS",
+      "text": "To generate an image, simply tell me what you would like to see, Sir. I will process your prompt and render the visual immediately.",
+      "timestamp": "10:30 pm"
     }
   ]
 }

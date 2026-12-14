@@ -180,9 +180,9 @@ async function generateTextWithFallback(contents, systemInstruction, maxOutputTo
   throw lastError || new Error('All configured Gemini models returned empty output.');
 }
 
-// Helper: Generate Image via Imagen / Gemini Native Image Generation
+// Helper: Generate Image via Imagen / Gemini Native Image Generation + Free Pollinations Fallback
 async function generateMagnusImage(prompt) {
-  // 1. Try Imagen 3 first
+  // 1. Try Imagen 3 first (works if billing is enabled on Gemini API key)
   try {
     const imgRes = await ai.models.generateImages({
       model: 'imagen-3.0-generate-002',
@@ -196,11 +196,11 @@ async function generateMagnusImage(prompt) {
     if (base64) {
       return `data:image/png;base64,${base64}`;
     }
-  } catch (err) {
-    console.warn('⚠️ Imagen 3 fallback to Gemini native image model:', err.message);
+  } catch {
+    console.warn('⚠️ Imagen 3 unavailable on current tier, trying Gemini native image model...');
   }
 
-  // 2. Fallback to Gemini native image generation models
+  // 2. Try Gemini native image generation models
   const imageModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
   for (const modelName of imageModels) {
     try {
@@ -217,12 +217,24 @@ async function generateMagnusImage(prompt) {
         const mime = imgPart.inlineData.mimeType || 'image/png';
         return `data:${mime};base64,${imgPart.inlineData.data}`;
       }
-    } catch (err) {
-      console.warn(`⚠️ ${modelName} failed:`, err.message);
+    } catch {
+      // Continue to free fallback
     }
   }
 
-  throw new Error('Image generation models are currently unavailable for this API key.');
+  // 3. Free Fallback (No API key or billing required)
+  const encodedPrompt = encodeURIComponent(prompt);
+  const seed = Math.floor(Math.random() * 100000);
+  const fallbackUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1024&height=1024&seed=${seed}&nologo=true`;
+
+  const imgResponse = await fetch(fallbackUrl);
+  if (!imgResponse.ok) {
+    throw new Error('Image synthesis service temporarily unreachable.');
+  }
+
+  const arrayBuffer = await imgResponse.arrayBuffer();
+  const base64Img = Buffer.from(arrayBuffer).toString('base64');
+  return `data:image/jpeg;base64,${base64Img}`;
 }
 
 // Helper: Build Formatted PDF Buffer using PDFKit
@@ -540,7 +552,7 @@ app.post('/api/chat', async (req, res) => {
         action: {
           type: 'SHOW_IMAGE',
           dataUrl: imageDataUrl,
-          filename: `magnus-${Date.now()}.png`,
+          filename: `magnus-${Date.now()}.jpg`,
           label: visualPrompt,
         },
       });
