@@ -253,7 +253,7 @@ export function App() {
       setArtifact({
         kind: 'IMAGE',
         dataUrl: action.dataUrl,
-        filename: action.filename || 'magnus-visual.png',
+        filename: action.filename || 'magnus-visual.svg',
         label: action.label || 'Generated Visual',
       });
     } else if (action.type === 'DOWNLOAD_PDF' && action.dataUrl) {
@@ -435,7 +435,7 @@ export function App() {
     [attachedFile, speakReply]
   );
 
-  // Hands-Free "Hey MAGNUS" Continuous Wake-Word Engine
+  // Hands-Free "Hey MAGNUS" Continuous Wake-Word Engine (Self-Healing Loop)
   useEffect(() => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -447,7 +447,7 @@ export function App() {
       }
       if (wakeRecognitionRef.current) {
         try {
-          wakeRecognitionRef.current.stop();
+          wakeRecognitionRef.current.abort();
         } catch {}
         wakeRecognitionRef.current = null;
       }
@@ -455,83 +455,122 @@ export function App() {
       return;
     }
 
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'en-IN';
-    recognition.continuous = true;
-    recognition.interimResults = false;
+    let disposed = false;
 
-    recognition.onresult = (event: any) => {
-      if (modeRef.current === 'SPEAKING') return;
+    const createAndStartListener = () => {
+      if (disposed || !wakeActiveRef.current) return;
+      if (modeRef.current === 'SPEAKING' || modeRef.current === 'THINKING') return;
 
-      const lastResult = event.results[event.results.length - 1];
-      if (!lastResult || !lastResult.isFinal) return;
+      try {
+        wakeRecognitionRef.current?.abort();
+      } catch {}
 
-      const transcript = lastResult[0].transcript.trim();
-      const lower = transcript.toLowerCase();
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'en-IN';
+      recognition.continuous = true;
+      recognition.interimResults = false;
 
-      if (wakeAwaitingRef.current) {
-        if (wakeTimeoutRef.current) {
-          window.clearTimeout(wakeTimeoutRef.current);
-          wakeTimeoutRef.current = null;
-        }
-        setWakeAwaitingCommand(false);
-        setMode('IDLE');
-        if (transcript) {
-          executeDirective(transcript);
-        }
-        return;
-      }
+      recognition.onresult = (event: any) => {
+        if (modeRef.current === 'SPEAKING') return;
 
-      const wakeMatch = lower.match(/^(?:hey\s+|ok\s+|hi\s+|yo\s+)?magnus[\s,!?]*(.*)$/i);
-      if (wakeMatch) {
-        const inlineCommand = (wakeMatch[1] || '').trim();
-        playWakeChime();
+        const lastResult = event.results[event.results.length - 1];
+        if (!lastResult || !lastResult.isFinal) return;
 
-        if (inlineCommand.length > 1) {
-          setMode('IDLE');
-          executeDirective(inlineCommand);
-        } else {
-          setWakeAwaitingCommand(true);
-          setMode('LISTENING');
-          setCaption(`Listening, ${preferredName}...`);
+        const transcript = lastResult[0].transcript.trim();
+        const lower = transcript.toLowerCase();
 
+        if (wakeAwaitingRef.current) {
           if (wakeTimeoutRef.current) {
             window.clearTimeout(wakeTimeoutRef.current);
+            wakeTimeoutRef.current = null;
           }
-          wakeTimeoutRef.current = window.setTimeout(() => {
-            if (wakeAwaitingRef.current) {
-              setWakeAwaitingCommand(false);
-              setMode('IDLE');
-              setCaption(`Standby — Say "Hey MAGNUS" anytime, ${preferredName}.`);
-            }
-          }, 8000);
+          setWakeAwaitingCommand(false);
+          setMode('IDLE');
+          if (transcript) {
+            executeDirective(transcript);
+          }
+          return;
         }
-      }
+
+        const wakeMatch = lower.match(/^(?:hey\s+|ok\s+|hi\s+|yo\s+)?magnus[\s,!?]*(.*)$/i);
+        if (wakeMatch) {
+          const inlineCommand = (wakeMatch[1] || '').trim();
+          playWakeChime();
+
+          if (inlineCommand.length > 1) {
+            setMode('IDLE');
+            executeDirective(inlineCommand);
+          } else {
+            setWakeAwaitingCommand(true);
+            setMode('LISTENING');
+            setCaption(`Listening, ${preferredName}...`);
+
+            if (wakeTimeoutRef.current) {
+              window.clearTimeout(wakeTimeoutRef.current);
+            }
+            wakeTimeoutRef.current = window.setTimeout(() => {
+              if (wakeAwaitingRef.current) {
+                setWakeAwaitingCommand(false);
+                setMode('IDLE');
+                setCaption(`Standby — Say "Hey MAGNUS" anytime, ${preferredName}.`);
+              }
+            }, 8000);
+          }
+        }
+      };
+
+      recognition.onend = () => {
+        if (!disposed && wakeActiveRef.current) {
+          window.setTimeout(() => {
+            if (!disposed && wakeActiveRef.current && modeRef.current === 'IDLE') {
+              createAndStartListener();
+            }
+          }, 400);
+        }
+      };
+
+      recognition.onerror = () => {
+        if (!disposed && wakeActiveRef.current) {
+          window.setTimeout(() => {
+            if (!disposed && wakeActiveRef.current && modeRef.current === 'IDLE') {
+              createAndStartListener();
+            }
+          }, 700);
+        }
+      };
+
+      wakeRecognitionRef.current = recognition;
+      try {
+        recognition.start();
+      } catch {}
     };
 
-    recognition.onend = () => {
-      if (wakeActiveRef.current) {
+    createAndStartListener();
+
+    const heartbeatId = window.setInterval(() => {
+      if (
+        !disposed &&
+        wakeActiveRef.current &&
+        modeRef.current === 'IDLE' &&
+        !wakeAwaitingRef.current
+      ) {
         try {
-          recognition.start();
+          wakeRecognitionRef.current?.start();
         } catch {}
       }
-    };
-
-    recognition.onerror = () => {};
-
-    wakeRecognitionRef.current = recognition;
-    try {
-      recognition.start();
-    } catch {}
+    }, 2500);
 
     return () => {
+      disposed = true;
+      window.clearInterval(heartbeatId);
       if (wakeTimeoutRef.current) {
         window.clearTimeout(wakeTimeoutRef.current);
         wakeTimeoutRef.current = null;
       }
       try {
-        recognition.stop();
+        wakeRecognitionRef.current?.abort();
       } catch {}
+      wakeRecognitionRef.current = null;
     };
   }, [isUnlocked, wakeWordEnabled, preferredName, executeDirective, playWakeChime]);
 
@@ -883,7 +922,7 @@ export function App() {
                   className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#FFD173] via-[#F5A623] to-[#C87D10] text-[#08090C] text-xs font-semibold tracking-[0.18em] uppercase flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
-                  Download {artifact.kind === 'IMAGE' ? 'PNG' : 'PDF'}
+                  Download {artifact.kind === 'IMAGE' ? 'Visual' : 'PDF'}
                 </button>
               </div>
             </div>

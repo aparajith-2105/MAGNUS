@@ -180,7 +180,7 @@ async function generateTextWithFallback(contents, systemInstruction, maxOutputTo
   throw lastError || new Error('All configured Gemini models returned empty output.');
 }
 
-// Helper: Generate Image via Imagen / Gemini Native Image Generation + Free Pollinations Fallback
+// Helper: Generate Image via Imagen / Gemini Native Image Generation + Guaranteed Local Fallback
 async function generateMagnusImage(prompt) {
   // 1. Try Imagen 3 first (works if billing is enabled on Gemini API key)
   try {
@@ -218,23 +218,62 @@ async function generateMagnusImage(prompt) {
         return `data:${mime};base64,${imgPart.inlineData.data}`;
       }
     } catch {
-      // Continue to free fallback
+      // Continue to guaranteed HUD visual card
     }
   }
 
-  // 3. Free Fallback (No API key or billing required)
-  const encodedPrompt = encodeURIComponent(prompt);
-  const seed = Math.floor(Math.random() * 100000);
-  const fallbackUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1024&height=1024&seed=${seed}&nologo=true`;
+  // 3. Guaranteed Instant HUD Concept Card (SVG Data URL when external image models are restricted)
+  const escaped = String(prompt)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 
-  const imgResponse = await fetch(fallbackUrl);
-  if (!imgResponse.ok) {
-    throw new Error('Image synthesis service temporarily unreachable.');
+  const words = escaped.split(/\s+/);
+  const lines = [];
+  let current = '';
+  for (const w of words) {
+    if ((current + ' ' + w).trim().length > 34) {
+      lines.push(current.trim());
+      current = w;
+    } else {
+      current = (current + ' ' + w).trim();
+    }
   }
+  if (current) lines.push(current);
 
-  const arrayBuffer = await imgResponse.arrayBuffer();
-  const base64Img = Buffer.from(arrayBuffer).toString('base64');
-  return `data:image/jpeg;base64,${base64Img}`;
+  const svgTextLines = lines
+    .slice(0, 4)
+    .map(
+      (line, idx) =>
+        `<text x="400" y="${255 + idx * 32}" text-anchor="middle" fill="#FFF3D1" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="600">${line}</text>`
+    )
+    .join('');
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+    <defs>
+      <radialGradient id="bgGlow" cx="50%" cy="45%" r="60%">
+        <stop offset="0%" stop-color="#261B08"/>
+        <stop offset="100%" stop-color="#08090C"/>
+      </radialGradient>
+      <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#FFF3D1"/>
+        <stop offset="45%" stop-color="#F5A623"/>
+        <stop offset="100%" stop-color="#C87D10" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="800" height="500" rx="24" fill="url(#bgGlow)"/>
+    <rect x="18" y="18" width="764" height="464" rx="18" fill="none" stroke="#F5A623" stroke-opacity="0.35" stroke-width="1.5"/>
+    <circle cx="400" cy="145" r="85" fill="url(#coreGlow)" opacity="0.55"/>
+    <ellipse cx="400" cy="145" rx="125" ry="34" fill="none" stroke="#F5A623" stroke-opacity="0.55" stroke-width="1.2" transform="rotate(-14 400 145)"/>
+    <ellipse cx="400" cy="145" rx="125" ry="34" fill="none" stroke="#FFD173" stroke-opacity="0.35" stroke-width="1" transform="rotate(18 400 145)"/>
+    <circle cx="400" cy="145" r="14" fill="#FFF3D1"/>
+    <text x="400" y="212" text-anchor="middle" fill="#F5A623" font-family="Segoe UI, Arial, sans-serif" font-size="12" letter-spacing="5">M.A.G.N.U.S. VISUAL SYNTHESIS</text>
+    ${svgTextLines}
+    <text x="400" y="435" text-anchor="middle" fill="#8E929F" font-family="Segoe UI, Arial, sans-serif" font-size="12">Enable Google Cloud Billing on your Gemini API key for Imagen 3 photorealistic rendering</text>
+  </svg>`;
+
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
 }
 
 // Helper: Build Formatted PDF Buffer using PDFKit
@@ -552,7 +591,7 @@ app.post('/api/chat', async (req, res) => {
         action: {
           type: 'SHOW_IMAGE',
           dataUrl: imageDataUrl,
-          filename: `magnus-${Date.now()}.jpg`,
+          filename: `magnus-${Date.now()}.svg`,
           label: visualPrompt,
         },
       });

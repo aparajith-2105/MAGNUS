@@ -6,30 +6,6 @@
   },
   "messages": [
     {
-      "id": "u-1797263862376",
-      "sender": "USER",
-      "text": "Call Amma",
-      "timestamp": "09:27 pm"
-    },
-    {
-      "id": "m-1797263862377",
-      "sender": "MAGNUS",
-      "text": "Initiating call to Amma at 8072035264, Sir. Please note I still lack direct cellular access, so you will need to complete the dial on your device.",
-      "timestamp": "09:27 pm"
-    },
-    {
-      "id": "u-1797263885149",
-      "sender": "USER",
-      "text": "Open Spotify",
-      "timestamp": "09:28 pm"
-    },
-    {
-      "id": "m-1797263885150",
-      "sender": "MAGNUS",
-      "text": "Launching Spotify, Sir.",
-      "timestamp": "09:28 pm"
-    },
-    {
       "id": "u-1797263900669",
       "sender": "USER",
       "text": "Resume the song",
@@ -244,6 +220,30 @@
       "sender": "MAGNUS",
       "text": "To generate an image, simply tell me what you would like to see, Sir. I will process your prompt and render the visual immediately.",
       "timestamp": "10:30 pm"
+    },
+    {
+      "id": "u-1797268070890",
+      "sender": "USER",
+      "text": "Past play the song",
+      "timestamp": "10:37 pm"
+    },
+    {
+      "id": "m-1797268070891",
+      "sender": "MAGNUS",
+      "text": "Media playback toggled, Sir.",
+      "timestamp": "10:37 pm"
+    },
+    {
+      "id": "u-1797268151229",
+      "sender": "USER",
+      "text": "Resume the song",
+      "timestamp": "10:39 pm"
+    },
+    {
+      "id": "m-1797268151230",
+      "sender": "MAGNUS",
+      "text": "Media playback toggled, Sir.",
+      "timestamp": "10:39 pm"
     }
   ]
 }
