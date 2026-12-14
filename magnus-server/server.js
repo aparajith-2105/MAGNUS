@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { exec } from 'child_process';
+import PDFDocument from 'pdfkit';
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { GoogleGenAI } from '@google/genai';
@@ -16,7 +17,7 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '25mb' }));
 
 // Initialize Gemini SDK
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
@@ -144,6 +145,170 @@ function sendMediaKey(vkHex) {
   return runWinCommand(ps);
 }
 
+// Helper: Generate Text with Gemini Fallback Chain
+async function generateTextWithFallback(contents, systemInstruction, maxOutputTokens = 300) {
+  const candidateModels = [
+    process.env.GEMINI_MODEL,
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.1-flash-lite',
+  ].filter(Boolean);
+
+  let lastError = null;
+  for (const modelName of candidateModels) {
+    try {
+      const response = await ai.models.generateContent({
+        model: modelName,
+        contents,
+        config: {
+          systemInstruction,
+          temperature: 0.7,
+          maxOutputTokens,
+        },
+      });
+      const text = (response.text || '').trim();
+      if (text) return text;
+    } catch (modelErr) {
+      lastError = modelErr;
+      console.warn(
+        `⚠️ Model ${modelName} failed (${modelErr.status || modelErr.message}), trying fallback...`
+      );
+    }
+  }
+
+  throw lastError || new Error('All configured Gemini models returned empty output.');
+}
+
+// Helper: Generate Image via Imagen / Gemini Native Image Generation
+async function generateMagnusImage(prompt) {
+  // 1. Try Imagen 3 first
+  try {
+    const imgRes = await ai.models.generateImages({
+      model: 'imagen-3.0-generate-002',
+      prompt,
+      config: {
+        numberOfImages: 1,
+        outputMimeType: 'image/png',
+      },
+    });
+    const base64 = imgRes?.generatedImages?.[0]?.image?.imageBytes;
+    if (base64) {
+      return `data:image/png;base64,${base64}`;
+    }
+  } catch (err) {
+    console.warn('⚠️ Imagen 3 fallback to Gemini native image model:', err.message);
+  }
+
+  // 2. Fallback to Gemini native image generation models
+  const imageModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
+  for (const modelName of imageModels) {
+    try {
+      const res = await ai.models.generateContent({
+        model: modelName,
+        contents: `Generate a high-quality image: ${prompt}`,
+        config: {
+          responseModalities: ['IMAGE', 'TEXT'],
+        },
+      });
+      const parts = res?.candidates?.[0]?.content?.parts || [];
+      const imgPart = parts.find((p) => p.inlineData?.data);
+      if (imgPart) {
+        const mime = imgPart.inlineData.mimeType || 'image/png';
+        return `data:${mime};base64,${imgPart.inlineData.data}`;
+      }
+    } catch (err) {
+      console.warn(`⚠️ ${modelName} failed:`, err.message);
+    }
+  }
+
+  throw new Error('Image generation models are currently unavailable for this API key.');
+}
+
+// Helper: Build Formatted PDF Buffer using PDFKit
+function createPdfBase64(title, bodyText) {
+  return new Promise((resolve, reject) => {
+    try {
+      const doc = new PDFDocument({ margin: 50, size: 'A4' });
+      const chunks = [];
+
+      doc.on('data', (chunk) => chunks.push(chunk));
+      doc.on('end', () => {
+        const buffer = Buffer.concat(chunks);
+        resolve(`data:application/pdf;base64,${buffer.toString('base64')}`);
+      });
+      doc.on('error', reject);
+
+      // Header Banner
+      doc
+        .fillColor('#B47209')
+        .fontSize(10)
+        .font('Helvetica-Bold')
+        .text('M.A.G.N.U.S. NEURAL DOCUMENT SYNTHESIS', { align: 'left' });
+
+      doc.moveDown(0.3);
+      doc.fillColor('#111319').fontSize(20).font('Helvetica-Bold').text(title);
+
+      doc
+        .moveDown(0.2)
+        .fillColor('#666666')
+        .fontSize(9)
+        .font('Helvetica')
+        .text(
+          `Generated on ${new Date().toLocaleDateString('en-IN', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}`
+        );
+
+      doc
+        .moveDown(0.8)
+        .moveTo(50, doc.y)
+        .lineTo(545, doc.y)
+        .strokeColor('#F5A623')
+        .lineWidth(1.2)
+        .stroke();
+
+      doc.moveDown(1);
+
+      // Clean Markdown headings/bullets into readable PDF sections
+      const lines = bodyText.split('\n');
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          doc.moveDown(0.45);
+          continue;
+        }
+        if (line.startsWith('### ') || line.startsWith('## ') || line.startsWith('# ')) {
+          const heading = line.replace(/^#+\s*/, '').replace(/\*\*/g, '');
+          doc.moveDown(0.4);
+          doc.fillColor('#111319').fontSize(13).font('Helvetica-Bold').text(heading);
+          doc.moveDown(0.2);
+        } else if (line.startsWith('- ') || line.startsWith('* ')) {
+          const bullet = line.replace(/^[-*]\s*/, '').replace(/\*\*/g, '');
+          doc
+            .fillColor('#222222')
+            .fontSize(11)
+            .font('Helvetica')
+            .text(`•  ${bullet}`, { indent: 12, lineGap: 3 });
+        } else {
+          const clean = line.replace(/\*\*/g, '');
+          doc
+            .fillColor('#222222')
+            .fontSize(11)
+            .font('Helvetica')
+            .text(clean, { lineGap: 3 });
+        }
+      }
+
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
 // Helper: Decode WMO Weather Codes into Readable Descriptions
 function describeWeatherCode(code) {
   if (code === 0) return 'clear skies';
@@ -203,7 +368,6 @@ async function buildDailyBriefing(preferredName = 'Sir', facts = []) {
     minute: '2-digit',
   });
 
-  // 1. Live Weather for Madurai & Thanjavur (no API key required)
   let weatherSummary = 'Weather telemetry is currently offline.';
   try {
     const [maduraiRes, thanjavurRes] = await Promise.all([
@@ -224,7 +388,6 @@ async function buildDailyBriefing(preferredName = 'Sir', facts = []) {
     }
   } catch {}
 
-  // 2. Top 3 Live Headlines via Google News India RSS
   let headlines = [];
   try {
     const rssRes = await fetch('https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en');
@@ -312,7 +475,9 @@ app.post('/api/chat', async (req, res) => {
   }
 
   const message = String(req.body?.message || '').trim();
-  if (!message) {
+  const attachment = req.body?.attachment || null; // { name, mimeType, base64 }
+
+  if (!message && !attachment) {
     return res.status(400).json({ error: 'Empty directive received.' });
   }
 
@@ -321,6 +486,100 @@ app.post('/api/chat', async (req, res) => {
   const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   try {
+    // 0A. Attached PDF / Image Multimodal Analysis
+    if (attachment && attachment.base64 && attachment.mimeType) {
+      const userPrompt =
+        message || `Analyze and summarize the attached document (${attachment.name}).`;
+      const systemInstruction = `You are M.A.G.N.U.S., a sharp, intelligent AI assistant for Aparajith S. Address the user as "${title}". Analyze the attached file clearly and concisely.`;
+
+      const contents = [
+        {
+          role: 'user',
+          parts: [
+            {
+              inlineData: {
+                data: attachment.base64,
+                mimeType: attachment.mimeType,
+              },
+            },
+            { text: userPrompt },
+          ],
+        },
+      ];
+
+      const reply = await generateTextWithFallback(contents, systemInstruction, 650);
+      const userLog = `[Attached: ${attachment.name}] ${userPrompt}`;
+
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: userLog, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+
+      return res.json({ reply, memory: updated, action: null });
+    }
+
+    // 0B. Image Generation ("Generate an image of ..." / "Draw ..." / "Create a picture of ...")
+    const imageGenMatch = message.match(
+      /^(?:generate|create|make|draw|render)\s+(?:an?\s+)?(?:image|picture|photo|illustration|artwork|wallpaper)\s+(?:of|showing|with)?\s*(.+)$/i
+    );
+    if (imageGenMatch) {
+      const visualPrompt = imageGenMatch[1].trim();
+      const imageDataUrl = await generateMagnusImage(visualPrompt);
+      const reply = `Visual rendered for "${visualPrompt}", ${title}.`;
+
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+
+      return res.json({
+        reply,
+        memory: updated,
+        action: {
+          type: 'SHOW_IMAGE',
+          dataUrl: imageDataUrl,
+          filename: `magnus-${Date.now()}.png`,
+          label: visualPrompt,
+        },
+      });
+    }
+
+    // 0C. PDF Document Creation ("Create a PDF on ..." / "Generate PDF report about ...")
+    const pdfCreateMatch = message.match(
+      /^(?:create|generate|make|write|build)\s+(?:a\s+)?pdf\s+(?:document\s+|report\s+|notes\s+|summary\s+)?(?:on|about|for|of)?\s*(.+)$/i
+    );
+    if (pdfCreateMatch) {
+      const topic = pdfCreateMatch[1].trim();
+      const pdfContentPrompt = `Write a well-structured, comprehensive document titled "${topic}". Use clear section headings (##) and concise bullet points (-) or paragraphs. Do not include conversational filler.`;
+      const docText = await generateTextWithFallback(
+        pdfContentPrompt,
+        'You are an executive technical writer creating clean, structured PDF reports.',
+        900
+      );
+      const pdfDataUrl = await createPdfBase64(topic.toUpperCase(), docText);
+      const safeFileName = `${topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}.pdf`;
+      const reply = `PDF document on "${topic}" synthesized and ready for download, ${title}.`;
+
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+
+      return res.json({
+        reply,
+        memory: updated,
+        action: {
+          type: 'DOWNLOAD_PDF',
+          dataUrl: pdfDataUrl,
+          filename: safeFileName,
+          label: topic,
+        },
+      });
+    }
+
     // 1. Instant Daily Briefing / Status Report
     if (
       /\b(brief me|morning briefing|daily briefing|status report|give me a briefing)\b/i.test(
@@ -336,7 +595,7 @@ app.post('/api/chat', async (req, res) => {
       return res.json({ reply: briefingText, memory: updated, action: null });
     }
 
-    // 2. Live City Weather Query ("What's the weather in Chennai" / "Temperature in Tokyo")
+    // 2. Live City Weather Query
     const weatherMatch =
       message.match(
         /(?:weather|temperature|forecast|climate)\s+(?:in|at|for|of)\s+([a-zA-Z\s,.-]{2,45})[?!.]*$/i
@@ -356,7 +615,7 @@ app.post('/api/chat', async (req, res) => {
       }
     }
 
-    // 3. Dynamic Title / Name Preference ("Call me Sir" / "Call me Aparajith")
+    // 3. Dynamic Title / Name Preference
     const nameMatch = message.match(/^(?:please\s+)?call\s+me\s+([a-zA-Z0-9 _-]{2,25})$/i);
     if (nameMatch) {
       const newTitle = nameMatch[1].trim();
@@ -370,7 +629,7 @@ app.post('/api/chat', async (req, res) => {
       return res.json({ reply, memory: updated, action: null });
     }
 
-    // 4. Explicit Fact Memory ("Remember that ...")
+    // 4. Explicit Fact Memory
     const rememberMatch = message.match(/^remember\s+(?:that\s+)?(.+)$/i);
     if (rememberMatch) {
       const fact = rememberMatch[1].trim();
@@ -384,7 +643,7 @@ app.post('/api/chat', async (req, res) => {
       return res.json({ reply, memory: updated, action: null });
     }
 
-    // 5. Save Contact ("Save contact Amma 9876543210")
+    // 5. Save Contact
     const saveContactMatch = message.match(
       /^save\s+contact\s+([a-zA-Z0-9 _-]+?)\s+(\+?[0-9\s-]{7,18})$/i
     );
@@ -446,7 +705,7 @@ app.post('/api/chat', async (req, res) => {
       }
     }
 
-    // 7. Focus Timer ("Set a timer for 10 minutes" / "Timer 30 seconds")
+    // 7. Focus Timer
     const timerMatch = message.match(
       /(?:set\s+(?:a\s+)?)?timer\s+(?:for\s+)?(\d+)\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)/i
     );
@@ -474,7 +733,6 @@ app.post('/api/chat', async (req, res) => {
     // 8. Windows Hardware & System Actions
     const lower = message.toLowerCase();
 
-    // Wi-Fi Toggle
     if (/\b(turn\s+off|disable)\s+wi-?fi\b/i.test(lower)) {
       await runWinCommand('netsh interface set interface "Wi-Fi" disable');
       const reply = `Wi-Fi adapter disabled, ${title}.`;
@@ -497,7 +755,6 @@ app.post('/api/chat', async (req, res) => {
       return res.json({ reply, memory: updated, action: { type: 'APP_LAUNCHED', label: 'Wi-Fi On' } });
     }
 
-    // Bluetooth Settings / Toggle
     if (/\b(turn\s+off|disable|turn\s+on|enable|open)\s+bluetooth\b/i.test(lower)) {
       await runWinCommand('start ms-settings:bluetooth');
       const reply = `Opening Bluetooth controls, ${title}.`;
@@ -513,7 +770,6 @@ app.post('/api/chat', async (req, res) => {
       });
     }
 
-    // Volume & Media Controls
     if (/\b(volume\s+up|increase\s+volume)\b/i.test(lower)) {
       await sendMediaKey('0xAF');
       await sendMediaKey('0xAF');
@@ -571,7 +827,6 @@ app.post('/api/chat', async (req, res) => {
       return res.json({ reply, memory: updated, action: null });
     }
 
-    // Open Websites & Desktop Apps
     const openMatch = message.match(/^(?:open|launch|start)\s+(.+)$/i);
     if (openMatch) {
       const target = openMatch[1].trim().toLowerCase();
@@ -648,42 +903,7 @@ Keep responses concise, sharp, natural for voice output (2 to 3 sentences unless
 ${factsContext}`;
 
     const prompt = `Recent conversation:\n${recentHistory}\n\nUSER: ${message}\nMAGNUS:`;
-
-    const candidateModels = [
-      process.env.GEMINI_MODEL,
-      'gemini-3.5-flash-lite',
-      'gemini-3.8-flash',
-      'gemini-3.6-flash',
-      'gemini-3.1-flash-lite',
-    ].filter(Boolean);
-
-    let reply = '';
-    let lastError = null;
-
-    for (const modelName of candidateModels) {
-      try {
-        const response = await ai.models.generateContent({
-          model: modelName,
-          contents: prompt,
-          config: {
-            systemInstruction,
-            temperature: 0.7,
-            maxOutputTokens: 250,
-          },
-        });
-        reply = (response.text || '').trim();
-        if (reply) break;
-      } catch (modelErr) {
-        lastError = modelErr;
-        console.warn(
-          `⚠️ Model ${modelName} failed (${modelErr.status || modelErr.message}), trying fallback...`
-        );
-      }
-    }
-
-    if (!reply) {
-      throw lastError || new Error('All configured Gemini models returned empty output.');
-    }
+    const reply = await generateTextWithFallback(prompt, systemInstruction, 300);
 
     memory.messages.push(
       { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },

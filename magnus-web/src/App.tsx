@@ -4,11 +4,15 @@ import {
   ArrowRight,
   Clock,
   Cloud,
+  Download,
   Ear,
   EarOff,
+  FileText,
+  Image as ImageIcon,
   Keyboard,
   Lock,
   Mic,
+  Paperclip,
   ShieldAlert,
   Trash2,
   Unlock,
@@ -26,11 +30,19 @@ interface ChatMessage {
 }
 
 interface MagnusAction {
-  type: 'OPEN_URL' | 'TIMER' | 'APP_LAUNCHED' | 'CALL_PHONE';
+  type: 'OPEN_URL' | 'TIMER' | 'APP_LAUNCHED' | 'CALL_PHONE' | 'SHOW_IMAGE' | 'DOWNLOAD_PDF';
   url?: string;
   phone?: string;
   seconds?: number;
   label?: string;
+  dataUrl?: string;
+  filename?: string;
+}
+
+interface AttachedFile {
+  name: string;
+  mimeType: string;
+  base64: string;
 }
 
 const MODES: { id: MagnusMode; label: string }[] = [
@@ -42,8 +54,7 @@ const MODES: { id: MagnusMode; label: string }[] = [
 
 const SERVER_URL = import.meta.env.VITE_API_URL || '';
 
-const isMobileDevice = () =>
-  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const isMobileDevice = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 export function App() {
   // Security Lock State
@@ -62,6 +73,13 @@ export function App() {
   const [wakeWordEnabled, setWakeWordEnabled] = useState(false);
   const [wakeAwaitingCommand, setWakeAwaitingCommand] = useState(false);
   const [commandText, setCommandText] = useState('');
+  const [attachedFile, setAttachedFile] = useState<AttachedFile | null>(null);
+  const [artifact, setArtifact] = useState<{
+    kind: 'IMAGE' | 'PDF';
+    dataUrl: string;
+    filename: string;
+    label: string;
+  } | null>(null);
   const [caption, setCaption] = useState('At your command. What are we creating today?');
   const [savedFacts, setSavedFacts] = useState<string[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -78,6 +96,7 @@ export function App() {
   const [timerLabel, setTimerLabel] = useState<string>('Focus Timer');
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<any>(null);
   const wakeRecognitionRef = useRef<any>(null);
   const wakeActiveRef = useRef(false);
@@ -112,6 +131,7 @@ export function App() {
       } else if (e.key === 'Escape') {
         setInputOpen(false);
         setHistoryOpen(false);
+        setArtifact(null);
         window.speechSynthesis?.cancel();
         setMode('IDLE');
       }
@@ -207,6 +227,15 @@ export function App() {
     return `${m}:${s}`;
   };
 
+  const triggerDownload = (dataUrl: string, filename: string) => {
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const handleMagnusAction = (action?: MagnusAction | null) => {
     if (!action) return;
     if (action.type === 'CALL_PHONE' && action.phone) {
@@ -220,7 +249,48 @@ export function App() {
     } else if (action.type === 'TIMER' && action.seconds) {
       setTimerLabel(action.label || 'Focus Timer');
       setTimerSecondsLeft(action.seconds);
+    } else if (action.type === 'SHOW_IMAGE' && action.dataUrl) {
+      setArtifact({
+        kind: 'IMAGE',
+        dataUrl: action.dataUrl,
+        filename: action.filename || 'magnus-visual.png',
+        label: action.label || 'Generated Visual',
+      });
+    } else if (action.type === 'DOWNLOAD_PDF' && action.dataUrl) {
+      const fname = action.filename || 'magnus-report.pdf';
+      setArtifact({
+        kind: 'PDF',
+        dataUrl: action.dataUrl,
+        filename: fname,
+        label: action.label || 'Synthesized PDF',
+      });
+      triggerDownload(action.dataUrl, fname);
     }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 15 * 1024 * 1024) {
+      setCaption('File exceeds 15MB limit. Please attach a smaller PDF or image.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const base64 = result.split(',')[1] || '';
+      setAttachedFile({
+        name: file.name,
+        mimeType: file.type || 'application/pdf',
+        base64,
+      });
+      setInputOpen(true);
+      setCaption(`Attached "${file.name}". Ask a question or press Enter to analyze.`);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const verifyUnlock = async (candidateCode: string) => {
@@ -304,19 +374,27 @@ export function App() {
   };
 
   const executeDirective = useCallback(
-    async (rawText: string) => {
+    async (rawText: string, fileOverride?: AttachedFile | null) => {
       const trimmed = rawText.trim();
-      if (!trimmed) return;
+      const fileToSend = fileOverride !== undefined ? fileOverride : attachedFile;
+      if (!trimmed && !fileToSend) return;
+
+      const displayMsg = fileToSend
+        ? `[${fileToSend.name}] ${trimmed || 'Analyze this document'}`
+        : trimmed;
 
       const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       setMessages((prev) => [
         ...prev,
-        { id: `u-${Date.now()}`, sender: 'USER', text: trimmed, timestamp: now },
+        { id: `u-${Date.now()}`, sender: 'USER', text: displayMsg, timestamp: now },
       ]);
       setCommandText('');
+      setAttachedFile(null);
       setInputOpen(false);
       setMode('THINKING');
-      setCaption(`Analyzing: "${trimmed}"...`);
+      setCaption(
+        fileToSend ? `Analyzing "${fileToSend.name}"...` : `Processing: "${trimmed}"...`
+      );
 
       try {
         const res = await fetch(`${SERVER_URL}/api/chat`, {
@@ -327,6 +405,7 @@ export function App() {
           },
           body: JSON.stringify({
             message: trimmed,
+            attachment: fileToSend,
             platform: isMobileDevice() ? 'mobile' : 'desktop',
           }),
         });
@@ -353,7 +432,7 @@ export function App() {
         setMode('IDLE');
       }
     },
-    [speakReply]
+    [attachedFile, speakReply]
   );
 
   // Hands-Free "Hey MAGNUS" Continuous Wake-Word Engine
@@ -478,7 +557,7 @@ export function App() {
 
   const handleSendCommand = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    executeDirective(commandText);
+    executeDirective(commandText, attachedFile);
   };
 
   const toggleMic = () => {
@@ -688,6 +767,7 @@ export function App() {
                 setPasscode('');
                 setInputOpen(false);
                 setHistoryOpen(false);
+                setArtifact(null);
                 setMode('IDLE');
               }}
               title="Lock MAGNUS"
@@ -761,13 +841,76 @@ export function App() {
         </div>
       ) : (
         <>
+          {/* Generated Image / PDF Artifact Viewer Card */}
+          {artifact && (
+            <div className="fixed inset-0 z-30 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm">
+              <div className="w-full max-w-md p-5 rounded-3xl bg-[#101218]/95 border border-[#F5A623]/40 shadow-[0_0_50px_rgba(245,166,35,0.22)] space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-semibold tracking-[0.2em] uppercase text-[#F5A623]">
+                    {artifact.kind === 'IMAGE' ? (
+                      <ImageIcon className="w-4 h-4" />
+                    ) : (
+                      <FileText className="w-4 h-4" />
+                    )}
+                    <span className="truncate max-w-[240px]">{artifact.label}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setArtifact(null)}
+                    className="p-1.5 rounded-full text-[#8E929F] hover:text-[#F4EFE6] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {artifact.kind === 'IMAGE' ? (
+                  <img
+                    src={artifact.dataUrl}
+                    alt={artifact.label}
+                    className="w-full max-h-80 object-contain rounded-2xl border border-white/10 bg-black/40"
+                  />
+                ) : (
+                  <div className="p-6 rounded-2xl bg-white/[0.03] border border-[#F5A623]/25 text-center space-y-2">
+                    <FileText className="w-10 h-10 mx-auto text-[#F5A623]" />
+                    <p className="text-sm font-medium text-[#F4EFE6]">{artifact.filename}</p>
+                    <p className="text-xs text-[#8E929F]">PDF Document Synthesized & Ready</p>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => triggerDownload(artifact.dataUrl, artifact.filename)}
+                  className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#FFD173] via-[#F5A623] to-[#C87D10] text-[#08090C] text-xs font-semibold tracking-[0.18em] uppercase flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  Download {artifact.kind === 'IMAGE' ? 'PNG' : 'PDF'}
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Bottom Spatial HUD Dock */}
           <div className="fixed bottom-8 left-0 right-0 z-20 flex flex-col items-center px-4 pointer-events-none">
-            <div className="mb-4 max-w-2xl px-6 py-2.5 rounded-full bg-[#111319]/80 backdrop-blur-xl border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.65)] text-center pointer-events-auto">
+            <div className="mb-4 max-w-2xl max-h-36 overflow-y-auto px-6 py-2.5 rounded-3xl bg-[#111319]/85 backdrop-blur-xl border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.65)] text-center pointer-events-auto">
               <p className="text-[14px] font-normal tracking-wide text-[#F4EFE6]/95 leading-relaxed">
                 {caption}
               </p>
             </div>
+
+            {/* Attached PDF / Image Pill */}
+            {attachedFile && (
+              <div className="mb-2.5 flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#101218]/90 border border-[#F5A623]/50 text-xs text-[#FFF3D1] pointer-events-auto">
+                <FileText className="w-3.5 h-3.5 text-[#F5A623]" />
+                <span className="truncate max-w-[220px]">{attachedFile.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setAttachedFile(null)}
+                  className="text-[#8E929F] hover:text-red-400 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
             <div
               className={`w-full max-w-[540px] transition-all duration-300 ease-out overflow-hidden ${
@@ -778,15 +921,30 @@ export function App() {
             >
               <form
                 onSubmit={handleSendCommand}
-                className="magnus-input flex items-center w-full h-[50px] pl-5 pr-2 rounded-full bg-[#101218]/90 backdrop-blur-2xl border border-[#F5A623] shadow-[0_0_0_1px_rgba(245,166,35,0.45),0_0_24px_rgba(245,166,35,0.22)]"
+                className="magnus-input flex items-center w-full h-[50px] pl-3 pr-2 rounded-full bg-[#101218]/90 backdrop-blur-2xl border border-[#F5A623] shadow-[0_0_0_1px_rgba(245,166,35,0.45),0_0_24px_rgba(245,166,35,0.22)]"
               >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/pdf,image/*"
+                  onChange={handleFileSelect}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Attach PDF or Image for Analysis"
+                  className="flex items-center justify-center w-8 h-8 mr-1 rounded-full text-[#F5A623]/80 hover:text-[#F5A623] hover:bg-[#F5A623]/10 transition-colors cursor-pointer shrink-0"
+                >
+                  <Paperclip className="w-4 h-4" />
+                </button>
                 <input
                   ref={inputRef}
                   type="text"
                   value={commandText}
                   onChange={(e) => setCommandText(e.target.value)}
-                  placeholder="Ask MAGNUS or say 'Open YouTube' / 'Remember...'"
-                  className="flex-1 bg-transparent text-[14px] text-[#F4EFE6] placeholder-[#8E929F] border-none"
+                  placeholder="Ask MAGNUS, attach a PDF, or say 'Generate an image of...'"
+                  className="flex-1 bg-transparent text-[14px] text-[#F4EFE6] placeholder-[#8E929F] border-none focus:outline-none"
                 />
                 <button
                   type="button"
