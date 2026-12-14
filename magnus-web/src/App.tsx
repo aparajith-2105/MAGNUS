@@ -7,12 +7,14 @@ import {
   Download,
   Ear,
   EarOff,
+  FileSpreadsheet,
   FileText,
   Image as ImageIcon,
   Keyboard,
   Lock,
   Mic,
   Paperclip,
+  Presentation,
   ShieldAlert,
   Trash2,
   Unlock,
@@ -29,8 +31,11 @@ interface ChatMessage {
   timestamp: string;
 }
 
+type FileKind = 'PDF' | 'PPTX' | 'DOCX' | 'XLSX' | 'CSV';
+
 interface MagnusAction {
-  type: 'OPEN_URL' | 'TIMER' | 'APP_LAUNCHED' | 'CALL_PHONE' | 'SHOW_IMAGE' | 'DOWNLOAD_PDF';
+  type: 'OPEN_URL' | 'TIMER' | 'APP_LAUNCHED' | 'CALL_PHONE' | 'SHOW_IMAGE' | 'DOWNLOAD_FILE';
+  fileKind?: FileKind;
   url?: string;
   phone?: string;
   seconds?: number;
@@ -57,7 +62,6 @@ const SERVER_URL = import.meta.env.VITE_API_URL || '';
 const isMobileDevice = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 export function App() {
-  // Security Lock State
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [passcode, setPasscode] = useState('');
   const [authError, setAuthError] = useState('');
@@ -65,7 +69,6 @@ export function App() {
   const [cloudSynced, setCloudSynced] = useState(false);
   const [preferredName, setPreferredName] = useState('Sir');
 
-  // Spatial HUD & Cloud Memory State
   const [mode, setMode] = useState<MagnusMode>('IDLE');
   const [inputOpen, setInputOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -75,7 +78,7 @@ export function App() {
   const [commandText, setCommandText] = useState('');
   const [attachedFile, setAttachedFile] = useState<AttachedFile | null>(null);
   const [artifact, setArtifact] = useState<{
-    kind: 'IMAGE' | 'PDF';
+    kind: 'IMAGE' | FileKind;
     dataUrl: string;
     filename: string;
     label: string;
@@ -91,7 +94,6 @@ export function App() {
     },
   ]);
 
-  // Jarvis Focus Timer State
   const [timerSecondsLeft, setTimerSecondsLeft] = useState<number | null>(null);
   const [timerLabel, setTimerLabel] = useState<string>('Focus Timer');
 
@@ -256,13 +258,14 @@ export function App() {
         filename: action.filename || 'magnus-visual.svg',
         label: action.label || 'Generated Visual',
       });
-    } else if (action.type === 'DOWNLOAD_PDF' && action.dataUrl) {
-      const fname = action.filename || 'magnus-report.pdf';
+    } else if (action.type === 'DOWNLOAD_FILE' && action.dataUrl) {
+      const kind: FileKind = action.fileKind || 'PDF';
+      const fname = action.filename || `magnus-export.${kind.toLowerCase()}`;
       setArtifact({
-        kind: 'PDF',
+        kind,
         dataUrl: action.dataUrl,
         filename: fname,
-        label: action.label || 'Synthesized PDF',
+        label: action.label || `Synthesized ${kind}`,
       });
       triggerDownload(action.dataUrl, fname);
     }
@@ -688,6 +691,13 @@ export function App() {
     }, 150);
   };
 
+  const renderArtifactIcon = (kind: 'IMAGE' | FileKind) => {
+    if (kind === 'IMAGE') return <ImageIcon className="w-4 h-4" />;
+    if (kind === 'PPTX') return <Presentation className="w-4 h-4" />;
+    if (kind === 'XLSX' || kind === 'CSV') return <FileSpreadsheet className="w-4 h-4" />;
+    return <FileText className="w-4 h-4" />;
+  };
+
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-[#08090C] select-none">
       <JarvisSphere mode={mode} />
@@ -880,17 +890,13 @@ export function App() {
         </div>
       ) : (
         <>
-          {/* Generated Image / PDF Artifact Viewer Card */}
+          {/* Generated Visual / Document Artifact Viewer Card */}
           {artifact && (
             <div className="fixed inset-0 z-30 flex items-center justify-center px-4 bg-black/60 backdrop-blur-sm">
               <div className="w-full max-w-md p-5 rounded-3xl bg-[#101218]/95 border border-[#F5A623]/40 shadow-[0_0_50px_rgba(245,166,35,0.22)] space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 text-xs font-semibold tracking-[0.2em] uppercase text-[#F5A623]">
-                    {artifact.kind === 'IMAGE' ? (
-                      <ImageIcon className="w-4 h-4" />
-                    ) : (
-                      <FileText className="w-4 h-4" />
-                    )}
+                    {renderArtifactIcon(artifact.kind)}
                     <span className="truncate max-w-[240px]">{artifact.label}</span>
                   </div>
                   <button
@@ -910,9 +916,13 @@ export function App() {
                   />
                 ) : (
                   <div className="p-6 rounded-2xl bg-white/[0.03] border border-[#F5A623]/25 text-center space-y-2">
-                    <FileText className="w-10 h-10 mx-auto text-[#F5A623]" />
+                    <div className="w-10 h-10 mx-auto flex items-center justify-center rounded-full bg-[#F5A623]/15 text-[#F5A623]">
+                      {renderArtifactIcon(artifact.kind)}
+                    </div>
                     <p className="text-sm font-medium text-[#F4EFE6]">{artifact.filename}</p>
-                    <p className="text-xs text-[#8E929F]">PDF Document Synthesized & Ready</p>
+                    <p className="text-xs text-[#8E929F]">
+                      {artifact.kind} Artifact Synthesized & Ready
+                    </p>
                   </div>
                 )}
 
@@ -922,7 +932,7 @@ export function App() {
                   className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#FFD173] via-[#F5A623] to-[#C87D10] text-[#08090C] text-xs font-semibold tracking-[0.18em] uppercase flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
-                  Download {artifact.kind === 'IMAGE' ? 'Visual' : 'PDF'}
+                  Download {artifact.kind === 'IMAGE' ? 'Visual' : artifact.kind}
                 </button>
               </div>
             </div>
@@ -982,7 +992,7 @@ export function App() {
                   type="text"
                   value={commandText}
                   onChange={(e) => setCommandText(e.target.value)}
-                  placeholder="Ask MAGNUS, attach a PDF, or say 'Generate an image of...'"
+                  placeholder="Create PDF, PPT, Word, Excel, CSV, image, or attach PDF..."
                   className="flex-1 bg-transparent text-[14px] text-[#F4EFE6] placeholder-[#8E929F] border-none focus:outline-none"
                 />
                 <button
