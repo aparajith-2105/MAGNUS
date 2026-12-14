@@ -1,0 +1,709 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { exec } from 'child_process';
+import { initializeApp, cert, getApps } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { GoogleGenAI } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = process.env.PORT || 3001;
+
+app.use(cors());
+app.use(express.json());
+
+// Initialize Gemini SDK
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+// Initialize Firebase Admin SDK (with graceful local JSON fallback)
+let db = null;
+let cloudConnected = false;
+const serviceKeyPath = path.join(__dirname, 'serviceAccountKey.json');
+
+try {
+  if (fs.existsSync(serviceKeyPath)) {
+    const serviceAccount = JSON.parse(fs.readFileSync(serviceKeyPath, 'utf-8'));
+    if (!getApps().length) {
+      initializeApp({
+        credential: cert(serviceAccount),
+      });
+    }
+    db = getFirestore();
+    cloudConnected = true;
+    console.log('✅ Firebase Firestore connected.');
+  } else {
+    console.log('⚠️ serviceAccountKey.json not found — using local memory fallback.');
+  }
+} catch (err) {
+  console.error('⚠️ Firebase initialization failed, using local fallback:', err.message);
+}
+
+// Local Memory Fallback Store
+const LOCAL_MEMORY_FILE = path.join(__dirname, 'magnus-memory.json');
+
+const DEFAULT_MEMORY = {
+  preferredName: 'Sir',
+  facts: [],
+  contacts: {},
+  messages: [
+    {
+      id: 'init-1',
+      sender: 'MAGNUS',
+      text: 'At your command. All systems nominal.',
+      timestamp: 'System Online',
+    },
+  ],
+};
+
+function normalizePasscode(raw = '') {
+  return String(raw)
+    .toLowerCase()
+    .replace(/[^\w\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const EXPECTED_PASSCODE = normalizePasscode(
+  process.env.MAGNUS_PASSCODE || 'what is your name magnus'
+);
+
+function isAuthorized(req) {
+  const headerCode = req.headers['x-magnus-passcode'] || req.body?.passcode || '';
+  return normalizePasscode(headerCode) === EXPECTED_PASSCODE;
+}
+
+async function loadMemory() {
+  if (cloudConnected && db) {
+    try {
+      const doc = await db.collection('magnus_state').doc('primary_user').get();
+      if (doc.exists) {
+        return { ...DEFAULT_MEMORY, ...doc.data() };
+      }
+      await db.collection('magnus_state').doc('primary_user').set(DEFAULT_MEMORY);
+      return { ...DEFAULT_MEMORY };
+    } catch (err) {
+      console.error('Firestore read error:', err.message);
+    }
+  }
+
+  try {
+    if (fs.existsSync(LOCAL_MEMORY_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(LOCAL_MEMORY_FILE, 'utf-8'));
+      return { ...DEFAULT_MEMORY, ...parsed };
+    }
+  } catch {}
+  return { ...DEFAULT_MEMORY };
+}
+
+async function saveMemory(memoryData) {
+  const trimmedMessages = (memoryData.messages || []).slice(-40);
+  const payload = {
+    preferredName: memoryData.preferredName || 'Sir',
+    facts: memoryData.facts || [],
+    contacts: memoryData.contacts || {},
+    messages: trimmedMessages,
+  };
+
+  if (cloudConnected && db) {
+    try {
+      await db.collection('magnus_state').doc('primary_user').set(payload, { merge: true });
+    } catch (err) {
+      console.error('Firestore write error:', err.message);
+    }
+  }
+
+  try {
+    fs.writeFileSync(LOCAL_MEMORY_FILE, JSON.stringify(payload, null, 2), 'utf-8');
+  } catch {}
+
+  return payload;
+}
+
+// Helper: Run Windows PowerShell / Shell Command Safely
+function runWinCommand(cmd) {
+  return new Promise((resolve) => {
+    exec(cmd, { windowsHide: true }, (error, stdout, stderr) => {
+      if (error) {
+        resolve({ ok: false, error: stderr || error.message });
+      } else {
+        resolve({ ok: true, output: stdout.trim() });
+      }
+    });
+  });
+}
+
+// Helper: Send Media / Volume Keystrokes via PowerShell WScript.Shell
+function sendMediaKey(vkHex) {
+  const ps = `powershell -NoProfile -Command "$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys([char]${vkHex})"`;
+  return runWinCommand(ps);
+}
+
+// Helper: Decode WMO Weather Codes into Readable Descriptions
+function describeWeatherCode(code) {
+  if (code === 0) return 'clear skies';
+  if ([1, 2, 3].includes(code)) return 'partly cloudy skies';
+  if ([45, 48].includes(code)) return 'foggy conditions';
+  if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return 'rain';
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return 'snow';
+  if ([95, 96, 99].includes(code)) return 'thunderstorms';
+  return 'moderate conditions';
+}
+
+// Live Global City Weather Fetcher (Open-Meteo Geocoding + Forecast APIs)
+async function getCityWeatherReport(cityName, preferredName = 'Sir') {
+  try {
+    const geoRes = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+        cityName
+      )}&count=1&language=en&format=json`
+    );
+    const geoData = await geoRes.json();
+    const place = geoData?.results?.[0];
+
+    if (!place) {
+      return `I could not locate coordinates for "${cityName}", ${preferredName}.`;
+    }
+
+    const weatherRes = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code`
+    );
+    const weatherData = await weatherRes.json();
+    const current = weatherData?.current;
+
+    if (!current) {
+      return `Weather telemetry for ${place.name} is temporarily unavailable, ${preferredName}.`;
+    }
+
+    const locationLabel = [place.name, place.admin1, place.country].filter(Boolean).join(', ');
+    const condition = describeWeatherCode(current.weather_code);
+
+    return `In ${locationLabel}, it is currently ${current.temperature_2m}°C with ${condition}, ${current.relative_humidity_2m}% humidity, and winds at ${current.wind_speed_10m} km/h, ${preferredName}.`;
+  } catch {
+    return `Unable to reach weather satellites for ${cityName} right now, ${preferredName}.`;
+  }
+}
+
+// Live Daily Briefing Data Fetcher (Open-Meteo Weather + Google News India RSS)
+async function buildDailyBriefing(preferredName = 'Sir', facts = []) {
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('en-IN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const timeStr = now.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  // 1. Live Weather for Madurai & Thanjavur (no API key required)
+  let weatherSummary = 'Weather telemetry is currently offline.';
+  try {
+    const [maduraiRes, thanjavurRes] = await Promise.all([
+      fetch(
+        'https://api.open-meteo.com/v1/forecast?latitude=9.9252&longitude=78.1198&current_weather=true'
+      ),
+      fetch(
+        'https://api.open-meteo.com/v1/forecast?latitude=10.7870&longitude=79.1378&current_weather=true'
+      ),
+    ]);
+    const maduraiData = await maduraiRes.json();
+    const thanjavurData = await thanjavurRes.json();
+
+    const mTemp = maduraiData?.current_weather?.temperature;
+    const tTemp = thanjavurData?.current_weather?.temperature;
+    if (mTemp !== undefined && tTemp !== undefined) {
+      weatherSummary = `Madurai is currently ${mTemp}°C and Thanjavur is ${tTemp}°C.`;
+    }
+  } catch {}
+
+  // 2. Top 3 Live Headlines via Google News India RSS
+  let headlines = [];
+  try {
+    const rssRes = await fetch('https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en');
+    const xml = await rssRes.text();
+    const matches = [
+      ...xml.matchAll(
+        /<item>[\s\S]*?<title><!\[CDATA\[(.*?)\]\]><\/title>|<item>[\s\S]*?<title>(.*?)<\/title>/g
+      ),
+    ];
+    headlines = matches
+      .slice(0, 3)
+      .map((m) => (m[1] || m[2] || '').replace(/\s+-\s+[^-]+$/, '').trim())
+      .filter(Boolean);
+  } catch {}
+
+  const newsPart =
+    headlines.length > 0
+      ? `Top headlines: ${headlines.join('. ')}.`
+      : 'Headline feed is momentarily unreachable.';
+
+  const memoryPart =
+    facts.length > 0
+      ? `You have ${facts.length} active memory note${facts.length > 1 ? 's' : ''}, including: ${facts
+          .slice(-2)
+          .join('; ')}.`
+      : 'No pending personal reminders stored in memory.';
+
+  return `Good day, ${preferredName}. It is ${timeStr} on ${dateStr}. ${weatherSummary} ${newsPart} ${memoryPart} All MAGNUS systems are nominal.`;
+}
+
+// Health Check
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'ONLINE', cloudConnected });
+});
+
+// Unlock Endpoint
+app.post('/api/unlock', async (req, res) => {
+  if (!isAuthorized(req)) {
+    return res.status(401).json({
+      unlocked: false,
+      error: 'Voice or passcode unrecognized. Access denied.',
+    });
+  }
+
+  const memory = await loadMemory();
+  const title = memory.preferredName || 'Sir';
+
+  return res.json({
+    unlocked: true,
+    cloudConnected,
+    preferredName: title,
+    memory,
+    message: `At your command, ${title}. All systems nominal.`,
+  });
+});
+
+// Clear Memory Endpoint
+app.post('/api/memory/clear', async (req, res) => {
+  if (!isAuthorized(req)) {
+    return res.status(401).json({ error: 'Unauthorized: Invalid MAGNUS voice/typed passcode.' });
+  }
+
+  const existing = await loadMemory();
+  const resetMemory = await saveMemory({
+    preferredName: existing.preferredName || 'Sir',
+    facts: [],
+    contacts: existing.contacts || {},
+    messages: [
+      {
+        id: `reset-${Date.now()}`,
+        sender: 'MAGNUS',
+        text: `Memory archive purged, ${existing.preferredName || 'Sir'}. Ready for new directives.`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+    ],
+  });
+
+  return res.json({ memory: resetMemory });
+});
+
+// Main Neural Directive & System Action Route
+app.post('/api/chat', async (req, res) => {
+  if (!isAuthorized(req)) {
+    return res.status(401).json({ error: 'Unauthorized: Invalid MAGNUS voice/typed passcode.' });
+  }
+
+  const message = String(req.body?.message || '').trim();
+  if (!message) {
+    return res.status(400).json({ error: 'Empty directive received.' });
+  }
+
+  const memory = await loadMemory();
+  const title = memory.preferredName || 'Sir';
+  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  try {
+    // 1. Instant Daily Briefing / Status Report
+    if (
+      /\b(brief me|morning briefing|daily briefing|status report|give me a briefing)\b/i.test(
+        message
+      )
+    ) {
+      const briefingText = await buildDailyBriefing(title, memory.facts || []);
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: briefingText, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({ reply: briefingText, memory: updated, action: null });
+    }
+
+    // 2. Live City Weather Query ("What's the weather in Chennai" / "Temperature in Tokyo")
+    const weatherMatch =
+      message.match(
+        /(?:weather|temperature|forecast|climate)\s+(?:in|at|for|of)\s+([a-zA-Z\s,.-]{2,45})[?!.]*$/i
+      ) ||
+      message.match(/^([a-zA-Z\s,.-]{2,45})\s+(?:weather|temperature|forecast)[?!.]*$/i);
+
+    if (weatherMatch) {
+      const city = weatherMatch[1].replace(/\b(today|now|currently|right now)\b/gi, '').trim();
+      if (city.length >= 2) {
+        const weatherReply = await getCityWeatherReport(city, title);
+        memory.messages.push(
+          { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+          { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: weatherReply, timestamp: nowStr }
+        );
+        const updated = await saveMemory(memory);
+        return res.json({ reply: weatherReply, memory: updated, action: null });
+      }
+    }
+
+    // 3. Dynamic Title / Name Preference ("Call me Sir" / "Call me Aparajith")
+    const nameMatch = message.match(/^(?:please\s+)?call\s+me\s+([a-zA-Z0-9 _-]{2,25})$/i);
+    if (nameMatch) {
+      const newTitle = nameMatch[1].trim();
+      memory.preferredName = newTitle;
+      const reply = `Understood, ${newTitle}. I will address you as ${newTitle} across all sessions.`;
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({ reply, memory: updated, action: null });
+    }
+
+    // 4. Explicit Fact Memory ("Remember that ...")
+    const rememberMatch = message.match(/^remember\s+(?:that\s+)?(.+)$/i);
+    if (rememberMatch) {
+      const fact = rememberMatch[1].trim();
+      memory.facts = [...(memory.facts || []), fact];
+      const reply = `Committed to cloud memory, ${title}: "${fact}".`;
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({ reply, memory: updated, action: null });
+    }
+
+    // 5. Save Contact ("Save contact Amma 9876543210")
+    const saveContactMatch = message.match(
+      /^save\s+contact\s+([a-zA-Z0-9 _-]+?)\s+(\+?[0-9\s-]{7,18})$/i
+    );
+    if (saveContactMatch) {
+      const contactName = saveContactMatch[1].trim();
+      const phone = saveContactMatch[2].replace(/[^\d+]/g, '');
+      memory.contacts = { ...(memory.contacts || {}), [contactName.toLowerCase()]: phone };
+      const reply = `Saved ${contactName} (${phone}) to your cloud contacts, ${title}.`;
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({ reply, memory: updated, action: null });
+    }
+
+    // 6. Smart Calling: Native Cellular Dialer on Mobile, WhatsApp PC on Desktop
+    const callMatch = message.match(/^(?:whatsapp\s+call|call|ring|dial)\s+(.+)$/i);
+    if (callMatch) {
+      const rawTarget = callMatch[1].trim();
+      const targetKey = rawTarget.toLowerCase();
+      const contactsMap = memory.contacts || {};
+      const matchedKey = Object.keys(contactsMap).find(
+        (k) => k.toLowerCase() === targetKey || k.toLowerCase().includes(targetKey)
+      );
+      const savedPhone = matchedKey ? contactsMap[matchedKey] : null;
+      const digits = savedPhone ? savedPhone.replace(/\D/g, '') : rawTarget.replace(/\D/g, '');
+      const formattedDigits = digits.length === 10 ? `91${digits}` : digits;
+      const isMobile = req.body?.platform === 'mobile';
+
+      if (formattedDigits.length >= 10) {
+        const dialNumber = savedPhone || `+${formattedDigits}`;
+        const waUrl = `https://wa.me/${formattedDigits}`;
+        const reply = isMobile
+          ? `Dialing ${rawTarget} on your phone, ${title}.`
+          : `Opening WhatsApp communication link for ${rawTarget}, ${title}.`;
+
+        memory.messages.push(
+          { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+          { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+        );
+        const updated = await saveMemory(memory);
+
+        return res.json({
+          reply,
+          memory: updated,
+          action: isMobile
+            ? { type: 'CALL_PHONE', phone: dialNumber, label: `Call: ${rawTarget}` }
+            : { type: 'OPEN_URL', url: waUrl, label: `WhatsApp: ${rawTarget}` },
+        });
+      } else {
+        const reply = `I couldn't find "${rawTarget}" in your saved contacts, ${title}. Say "Save contact ${rawTarget} <number>" first.`;
+        memory.messages.push(
+          { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+          { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+        );
+        const updated = await saveMemory(memory);
+        return res.json({ reply, memory: updated, action: null });
+      }
+    }
+
+    // 7. Focus Timer ("Set a timer for 10 minutes" / "Timer 30 seconds")
+    const timerMatch = message.match(
+      /(?:set\s+(?:a\s+)?)?timer\s+(?:for\s+)?(\d+)\s*(second|seconds|sec|minute|minutes|min|hour|hours|hr)/i
+    );
+    if (timerMatch) {
+      const val = parseInt(timerMatch[1], 10);
+      const unit = timerMatch[2].toLowerCase();
+      const multiplier =
+        unit.startsWith('hour') || unit.startsWith('hr') ? 3600 : unit.startsWith('min') ? 60 : 1;
+      const seconds = val * multiplier;
+      const label = `${val} ${unit}`;
+      const reply = `Focus timer initialized for ${label}, ${title}.`;
+
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({
+        reply,
+        memory: updated,
+        action: { type: 'TIMER', seconds, label },
+      });
+    }
+
+    // 8. Windows Hardware & System Actions
+    const lower = message.toLowerCase();
+
+    // Wi-Fi Toggle
+    if (/\b(turn\s+off|disable)\s+wi-?fi\b/i.test(lower)) {
+      await runWinCommand('netsh interface set interface "Wi-Fi" disable');
+      const reply = `Wi-Fi adapter disabled, ${title}.`;
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({ reply, memory: updated, action: { type: 'APP_LAUNCHED', label: 'Wi-Fi Off' } });
+    }
+
+    if (/\b(turn\s+on|enable)\s+wi-?fi\b/i.test(lower)) {
+      await runWinCommand('netsh interface set interface "Wi-Fi" enable');
+      const reply = `Wi-Fi adapter enabled, ${title}.`;
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({ reply, memory: updated, action: { type: 'APP_LAUNCHED', label: 'Wi-Fi On' } });
+    }
+
+    // Bluetooth Settings / Toggle
+    if (/\b(turn\s+off|disable|turn\s+on|enable|open)\s+bluetooth\b/i.test(lower)) {
+      await runWinCommand('start ms-settings:bluetooth');
+      const reply = `Opening Bluetooth controls, ${title}.`;
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({
+        reply,
+        memory: updated,
+        action: { type: 'APP_LAUNCHED', label: 'Bluetooth Settings' },
+      });
+    }
+
+    // Volume & Media Controls
+    if (/\b(volume\s+up|increase\s+volume)\b/i.test(lower)) {
+      await sendMediaKey('0xAF');
+      await sendMediaKey('0xAF');
+      const reply = `Volume increased, ${title}.`;
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({ reply, memory: updated, action: null });
+    }
+
+    if (/\b(volume\s+down|decrease\s+volume|lower\s+volume)\b/i.test(lower)) {
+      await sendMediaKey('0xAE');
+      await sendMediaKey('0xAE');
+      const reply = `Volume lowered, ${title}.`;
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({ reply, memory: updated, action: null });
+    }
+
+    if (/\b(mute|unmute)\b/i.test(lower)) {
+      await sendMediaKey('0xAD');
+      const reply = `Audio mute toggled, ${title}.`;
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({ reply, memory: updated, action: null });
+    }
+
+    if (/\b(pause|play|resume)\s*(music|media|video|song)?\b/i.test(lower)) {
+      await sendMediaKey('0xB3');
+      const reply = `Media playback toggled, ${title}.`;
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({ reply, memory: updated, action: null });
+    }
+
+    if (/\b(next\s+track|next\s+song|skip\s+song)\b/i.test(lower)) {
+      await sendMediaKey('0xB0');
+      const reply = `Skipped to the next track, ${title}.`;
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({ reply, memory: updated, action: null });
+    }
+
+    // Open Websites & Desktop Apps
+    const openMatch = message.match(/^(?:open|launch|start)\s+(.+)$/i);
+    if (openMatch) {
+      const target = openMatch[1].trim().toLowerCase();
+      const webShortcuts = {
+        youtube: 'https://www.youtube.com',
+        github: 'https://github.com',
+        gmail: 'https://mail.google.com',
+        google: 'https://www.google.com',
+        chatgpt: 'https://chatgpt.com',
+        gemini: 'https://gemini.google.com',
+        leetcode: 'https://leetcode.com',
+        linkedin: 'https://www.linkedin.com',
+      };
+
+      if (webShortcuts[target]) {
+        const reply = `Opening ${openMatch[1].trim()}, ${title}.`;
+        memory.messages.push(
+          { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+          { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+        );
+        const updated = await saveMemory(memory);
+        return res.json({
+          reply,
+          memory: updated,
+          action: { type: 'OPEN_URL', url: webShortcuts[target], label: openMatch[1].trim() },
+        });
+      }
+
+      const appShortcuts = {
+        'vs code': 'code',
+        vscode: 'code',
+        'visual studio code': 'code',
+        notepad: 'notepad',
+        calculator: 'calc',
+        terminal: 'wt',
+        cmd: 'start cmd',
+        whatsapp: 'start whatsapp:',
+        spotify: 'start spotify:',
+        settings: 'start ms-settings:',
+        'file explorer': 'explorer',
+        explorer: 'explorer',
+      };
+
+      if (appShortcuts[target]) {
+        await runWinCommand(appShortcuts[target]);
+        const reply = `Launching ${openMatch[1].trim()}, ${title}.`;
+        memory.messages.push(
+          { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+          { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+        );
+        const updated = await saveMemory(memory);
+        return res.json({
+          reply,
+          memory: updated,
+          action: { type: 'APP_LAUNCHED', label: openMatch[1].trim() },
+        });
+      }
+    }
+
+    // 9. Default: Gemini Neural Response with Automatic Fallback & Slim Context
+    const recentHistory = (memory.messages || [])
+      .slice(-6)
+      .map((m) => `${m.sender}: ${m.text}`)
+      .join('\n');
+
+    const factsContext =
+      memory.facts && memory.facts.length > 0
+        ? `Saved user memory facts:\n- ${memory.facts.join('\n- ')}`
+        : 'No saved user facts yet.';
+
+    const systemInstruction = `You are M.A.G.N.U.S., a sleek, intelligent J.A.R.V.I.S.-style personal AI assistant built for Aparajith S.
+Address the user as "${title}".
+Keep responses concise, sharp, natural for voice output (2 to 3 sentences unless asked for detail), and avoid heavy Markdown symbols.
+${factsContext}`;
+
+    const prompt = `Recent conversation:\n${recentHistory}\n\nUSER: ${message}\nMAGNUS:`;
+
+    const candidateModels = [
+      process.env.GEMINI_MODEL,
+      'gemini-3.5-flash-lite',
+      'gemini-3.8-flash',
+      'gemini-3.6-flash',
+      'gemini-3.1-flash-lite',
+    ].filter(Boolean);
+
+    let reply = '';
+    let lastError = null;
+
+    for (const modelName of candidateModels) {
+      try {
+        const response = await ai.models.generateContent({
+          model: modelName,
+          contents: prompt,
+          config: {
+            systemInstruction,
+            temperature: 0.7,
+            maxOutputTokens: 250,
+          },
+        });
+        reply = (response.text || '').trim();
+        if (reply) break;
+      } catch (modelErr) {
+        lastError = modelErr;
+        console.warn(
+          `⚠️ Model ${modelName} failed (${modelErr.status || modelErr.message}), trying fallback...`
+        );
+      }
+    }
+
+    if (!reply) {
+      throw lastError || new Error('All configured Gemini models returned empty output.');
+    }
+
+    memory.messages.push(
+      { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+      { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+    );
+    const updated = await saveMemory(memory);
+
+    return res.json({
+      reply,
+      memory: updated,
+      action: null,
+    });
+  } catch (err) {
+    console.error('MAGNUS Neural Core Error:', err);
+    return res.status(500).json({
+      error: `Neural link disrupted: ${err.message || 'Unknown error'}`,
+    });
+  }
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`⚡ M.A.G.N.U.S. Neural Core listening on http://0.0.0.0:${PORT}`);
+});
