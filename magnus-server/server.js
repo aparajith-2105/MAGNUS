@@ -1193,7 +1193,7 @@ app.post('/api/chat', async (req, res) => {
       });
     }
 
-    // 8. Windows Hardware, Folder, File & System Actions
+    // 8. Windows Hardware, Folder, File, Website & System Actions
     const lower = message.toLowerCase();
 
     if (/\b(turn\s+off|disable)\s+wi-?fi\b/i.test(lower)) {
@@ -1381,6 +1381,42 @@ app.post('/api/chat', async (req, res) => {
             action: { type: 'APP_LAUNCHED', label: fileName },
           });
         }
+      }
+
+      // General Website Opener (supports "open netflix.com", "open reddit website", or "open wikipedia")
+      const cleanSite = target
+        .replace(/^(?:the\s+)?(?:website|site)\s+/i, '')
+        .replace(/\s+(?:website|site)$/i, '')
+        .trim();
+
+      let resolvedUrl = null;
+      if (/^https?:\/\//i.test(cleanSite)) {
+        resolvedUrl = cleanSite;
+      } else if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\.[a-z]{2,})(?:\/.*)?$/i.test(cleanSite)) {
+        resolvedUrl = `https://${cleanSite}`;
+      } else if (
+        /(?:website|site)$/i.test(target) ||
+        /^[a-z0-9-]{2,30}$/i.test(cleanSite)
+      ) {
+        const domainBase = cleanSite.replace(/\s+/g, '');
+        if (domainBase.length >= 2) {
+          resolvedUrl = `https://www.${domainBase}.com`;
+        }
+      }
+
+      if (resolvedUrl) {
+        const displayLabel = cleanSite;
+        const reply = `Opening ${displayLabel}, ${title}.`;
+        memory.messages.push(
+          { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+          { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+        );
+        const updated = await saveMemory(memory);
+        return res.json({
+          reply,
+          memory: updated,
+          action: { type: 'OPEN_URL', url: resolvedUrl, label: displayLabel },
+        });
       }
     }
 

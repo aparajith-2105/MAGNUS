@@ -9,244 +9,244 @@
   },
   "messages": [
     {
-      "id": "u-1797269114598",
+      "id": "u-1797341694222",
       "sender": "USER",
-      "text": "yes please",
-      "timestamp": "10:55 pm"
+      "text": "yes",
+      "timestamp": "07:04 pm"
     },
     {
-      "id": "m-1797269114599",
+      "id": "m-1797341694223",
       "sender": "MAGNUS",
-      "text": "Here is a detailed prompt for you, Sir: A young boy sitting alone on a wooden bench in a sunlit park, surrounded by lush green grass and blooming flowers, with soft golden hour lighting casting gentle shadows. You can paste this directly into any image generation tool.",
-      "timestamp": "10:55 pm"
+      "text": "File deleted successfully, Sir. Shall I queue up something else for your viewing pleasure?",
+      "timestamp": "07:04 pm"
     },
     {
-      "id": "u-1797269383524",
+      "id": "u-1797341760872",
       "sender": "USER",
-      "text": "Generate a pptx about Taj Mahal",
-      "timestamp": "10:59 pm"
+      "text": "Open Sanjana chat in whatsapp",
+      "timestamp": "07:05 pm"
     },
     {
-      "id": "m-1797269383525",
+      "id": "m-1797341760873",
       "sender": "MAGNUS",
-      "text": "PowerPoint presentation on \"Taj Mahal\" generated and ready for download, Sir.",
-      "timestamp": "10:59 pm"
+      "text": "Opening WhatsApp chat with Sanjana now, Sir. Message ready to send whenever you are.",
+      "timestamp": "07:05 pm"
     },
     {
-      "id": "u-1797270229940",
+      "id": "u-1797341889408",
       "sender": "USER",
-      "text": "Save contact Sanjana 8807122871",
-      "timestamp": "11:13 pm"
+      "text": "Open Spotify",
+      "timestamp": "07:08 pm"
     },
     {
-      "id": "m-1797270229941",
+      "id": "m-1797341889409",
       "sender": "MAGNUS",
-      "text": "Saved Sanjana (8807122871) to your cloud contacts, Sir.",
-      "timestamp": "11:13 pm"
+      "text": "Launching Spotify, Sir.",
+      "timestamp": "07:08 pm"
     },
     {
-      "id": "u-1797270243857",
-      "sender": "USER",
-      "text": "Save contact Appa 90003426813",
-      "timestamp": "11:14 pm"
-    },
-    {
-      "id": "m-1797270243858",
-      "sender": "MAGNUS",
-      "text": "Saved Appa (90003426813) to your cloud contacts, Sir.",
-      "timestamp": "11:14 pm"
-    },
-    {
-      "id": "u-1797270260754",
-      "sender": "USER",
-      "text": "Save contact Maha 6374827565",
-      "timestamp": "11:14 pm"
-    },
-    {
-      "id": "m-1797270260755",
-      "sender": "MAGNUS",
-      "text": "Saved Maha (6374827565) to your cloud contacts, Sir.",
-      "timestamp": "11:14 pm"
-    },
-    {
-      "id": "u-1797270266842",
-      "sender": "USER",
-      "text": "Call Sanjana",
-      "timestamp": "11:14 pm"
-    },
-    {
-      "id": "m-1797270266843",
-      "sender": "MAGNUS",
-      "text": "Dialing Sanjana on your phone, Sir.",
-      "timestamp": "11:14 pm"
-    },
-    {
-      "id": "u-1797270277088",
-      "sender": "USER",
-      "text": "Call Amma",
-      "timestamp": "11:14 pm"
-    },
-    {
-      "id": "m-1797270277089",
-      "sender": "MAGNUS",
-      "text": "Dialing Amma on your phone, Sir.",
-      "timestamp": "11:14 pm"
-    },
-    {
-      "id": "u-1797270284855",
-      "sender": "USER",
-      "text": "Call Appa",
-      "timestamp": "11:14 pm"
-    },
-    {
-      "id": "m-1797270284856",
-      "sender": "MAGNUS",
-      "text": "Dialing Appa on your phone, Sir.",
-      "timestamp": "11:14 pm"
-    },
-    {
-      "id": "u-1797270302747",
-      "sender": "USER",
-      "text": "Save contact Appa 9003426813",
-      "timestamp": "11:15 pm"
-    },
-    {
-      "id": "m-1797270302748",
-      "sender": "MAGNUS",
-      "text": "Saved Appa (9003426813) to your cloud contacts, Sir.",
-      "timestamp": "11:15 pm"
-    },
-    {
-      "id": "u-1797270307775",
-      "sender": "USER",
-      "text": "Call Appa",
-      "timestamp": "11:15 pm"
-    },
-    {
-      "id": "m-1797270307776",
-      "sender": "MAGNUS",
-      "text": "Dialing Appa on your phone, Sir.",
-      "timestamp": "11:15 pm"
-    },
-    {
-      "id": "u-1797270326482",
-      "sender": "USER",
-      "text": "Call Maha",
-      "timestamp": "11:15 pm"
-    },
-    {
-      "id": "m-1797270326483",
-      "sender": "MAGNUS",
-      "text": "Dialing Maha on your phone, Sir.",
-      "timestamp": "11:15 pm"
-    },
-    {
-      "id": "u-1797270340636",
-      "sender": "USER",
-      "text": "Pause the song",
-      "timestamp": "11:15 pm"
-    },
-    {
-      "id": "m-1797270340637",
-      "sender": "MAGNUS",
-      "text": "Media playback toggled, Sir.",
-      "timestamp": "11:15 pm"
-    },
-    {
-      "id": "u-1797270347412",
+      "id": "u-1797341951855",
       "sender": "USER",
       "text": "Resume the song",
-      "timestamp": "11:15 pm"
+      "timestamp": "07:09 pm"
     },
     {
-      "id": "m-1797270347413",
+      "id": "m-1797341951856",
       "sender": "MAGNUS",
       "text": "Media playback toggled, Sir.",
-      "timestamp": "11:15 pm"
+      "timestamp": "07:09 pm"
     },
     {
-      "id": "u-1797270357447",
+      "id": "u-1797359736804",
       "sender": "USER",
-      "text": "Open youtube",
-      "timestamp": "11:15 pm"
+      "text": "open spotify",
+      "timestamp": "12:05 am"
     },
     {
-      "id": "m-1797270357448",
+      "id": "m-1797359736805",
       "sender": "MAGNUS",
-      "text": "Opening youtube, Sir.",
-      "timestamp": "11:15 pm"
+      "text": "Launching spotify, Sir.",
+      "timestamp": "12:05 am"
     },
     {
-      "id": "u-1797270376591",
+      "id": "u-1797359762073",
       "sender": "USER",
-      "text": "Open WhatsApp",
-      "timestamp": "11:16 pm"
+      "text": "Resume the song",
+      "timestamp": "12:06 am"
     },
     {
-      "id": "m-1797270376592",
+      "id": "m-1797359762074",
       "sender": "MAGNUS",
-      "text": "Launching WhatsApp, Sir.",
-      "timestamp": "11:16 pm"
+      "text": "Media playback toggled, Sir.",
+      "timestamp": "12:06 am"
     },
     {
-      "id": "u-1797270385047",
+      "id": "u-1797432691091",
       "sender": "USER",
-      "text": "Open WhatsApp",
-      "timestamp": "11:16 pm"
+      "text": "Open Spotify",
+      "timestamp": "08:21 pm"
     },
     {
-      "id": "m-1797270385048",
+      "id": "m-1797432691092",
       "sender": "MAGNUS",
-      "text": "Launching WhatsApp, Sir.",
-      "timestamp": "11:16 pm"
+      "text": "Launching Spotify, Sir.",
+      "timestamp": "08:21 pm"
     },
     {
-      "id": "u-1797270395431",
+      "id": "u-1797432810050",
       "sender": "USER",
-      "text": "Open Github",
-      "timestamp": "11:16 pm"
+      "text": "Open Spotify",
+      "timestamp": "08:23 pm"
     },
     {
-      "id": "m-1797270395432",
+      "id": "m-1797432810051",
       "sender": "MAGNUS",
-      "text": "Opening Github, Sir.",
-      "timestamp": "11:16 pm"
+      "text": "Launching Spotify, Sir.",
+      "timestamp": "08:23 pm"
     },
     {
-      "id": "u-1797270440655",
+      "id": "u-1797432838950",
       "sender": "USER",
-      "text": "Open the file Spiderman 2 in my pc",
-      "timestamp": "11:17 pm"
+      "text": "Mission Spotify",
+      "timestamp": "08:23 pm"
     },
     {
-      "id": "m-1797270440656",
+      "id": "m-1797432838951",
       "sender": "MAGNUS",
-      "text": "Locating and opening Spiderman 2 on your system now, Sir.",
-      "timestamp": "11:17 pm"
+      "text": "Spotify is already up and running, Sir. Shall I queue your favorite playlist?",
+      "timestamp": "08:23 pm"
     },
     {
-      "id": "u-1797270703320",
+      "id": "u-1797432851400",
       "sender": "USER",
-      "text": "Open Spider-Man 2",
-      "timestamp": "11:21 pm"
+      "text": "resume spotify",
+      "timestamp": "08:24 pm"
     },
     {
-      "id": "m-1797270703321",
+      "id": "m-1797432851401",
       "sender": "MAGNUS",
-      "text": "Accessing Spider-Man 2 on your system immediately, Sir.",
-      "timestamp": "11:21 pm"
+      "text": "Media playback toggled, Sir.",
+      "timestamp": "08:24 pm"
     },
     {
-      "id": "u-1797271122202",
+      "id": "u-1797433136475",
       "sender": "USER",
-      "text": "Open Spiderman 2",
-      "timestamp": "11:28 pm"
+      "text": "Open Downloads",
+      "timestamp": "08:28 pm"
     },
     {
-      "id": "m-1797271122203",
+      "id": "m-1797433136476",
       "sender": "MAGNUS",
-      "text": "Opening Spiderman 2 (2004) HD (640x360).mp4, Sir.",
-      "timestamp": "11:28 pm"
+      "text": "Launching Downloads, Sir.",
+      "timestamp": "08:28 pm"
+    },
+    {
+      "id": "u-1797433161209",
+      "sender": "USER",
+      "text": "Open Youtube and play Thangame song",
+      "timestamp": "08:29 pm"
+    },
+    {
+      "id": "m-1797433161210",
+      "sender": "MAGNUS",
+      "text": "Media playback toggled, Sir.",
+      "timestamp": "08:29 pm"
+    },
+    {
+      "id": "u-1797433168682",
+      "sender": "USER",
+      "text": "Pause",
+      "timestamp": "08:29 pm"
+    },
+    {
+      "id": "m-1797433168683",
+      "sender": "MAGNUS",
+      "text": "Media playback toggled, Sir.",
+      "timestamp": "08:29 pm"
+    },
+    {
+      "id": "u-1797433176820",
+      "sender": "USER",
+      "text": "Open Youtube",
+      "timestamp": "08:29 pm"
+    },
+    {
+      "id": "m-1797433176821",
+      "sender": "MAGNUS",
+      "text": "Opening Youtube, Sir.",
+      "timestamp": "08:29 pm"
+    },
+    {
+      "id": "u-1797433236262",
+      "sender": "USER",
+      "text": "Open LinkedIn",
+      "timestamp": "08:30 pm"
+    },
+    {
+      "id": "m-1797433236263",
+      "sender": "MAGNUS",
+      "text": "Opening LinkedIn, Sir.",
+      "timestamp": "08:30 pm"
+    },
+    {
+      "id": "u-1797433259106",
+      "sender": "USER",
+      "text": "Open Cricbuzz",
+      "timestamp": "08:30 pm"
+    },
+    {
+      "id": "m-1797433259107",
+      "sender": "MAGNUS",
+      "text": "Opening Cricbuzz, Sir. Keeping you updated on the latest scores.",
+      "timestamp": "08:30 pm"
+    },
+    {
+      "id": "u-1797433276106",
+      "sender": "USER",
+      "text": "Open www.cricbuzz.com",
+      "timestamp": "08:31 pm"
+    },
+    {
+      "id": "m-1797433276107",
+      "sender": "MAGNUS",
+      "text": "Accessing Cricbuzz directly, Sir. Let's see how the match is progressing.",
+      "timestamp": "08:31 pm"
+    },
+    {
+      "id": "u-1797433297726",
+      "sender": "USER",
+      "text": "Open Cricbuzz in google",
+      "timestamp": "08:31 pm"
+    },
+    {
+      "id": "m-1797433297727",
+      "sender": "MAGNUS",
+      "text": "Searching Cricbuzz on Google for you, Sir. Here are the latest results.",
+      "timestamp": "08:31 pm"
+    },
+    {
+      "id": "u-1797433328007",
+      "sender": "USER",
+      "text": "REsume",
+      "timestamp": "08:32 pm"
+    },
+    {
+      "id": "m-1797433328008",
+      "sender": "MAGNUS",
+      "text": "Media playback toggled, Sir.",
+      "timestamp": "08:32 pm"
+    },
+    {
+      "id": "u-1797433335526",
+      "sender": "USER",
+      "text": "Pause",
+      "timestamp": "08:32 pm"
+    },
+    {
+      "id": "m-1797433335527",
+      "sender": "MAGNUS",
+      "text": "Media playback toggled, Sir.",
+      "timestamp": "08:32 pm"
     }
   ]
 }
