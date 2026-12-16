@@ -9,66 +9,6 @@
   },
   "messages": [
     {
-      "id": "u-1797341694222",
-      "sender": "USER",
-      "text": "yes",
-      "timestamp": "07:04 pm"
-    },
-    {
-      "id": "m-1797341694223",
-      "sender": "MAGNUS",
-      "text": "File deleted successfully, Sir. Shall I queue up something else for your viewing pleasure?",
-      "timestamp": "07:04 pm"
-    },
-    {
-      "id": "u-1797341760872",
-      "sender": "USER",
-      "text": "Open Sanjana chat in whatsapp",
-      "timestamp": "07:05 pm"
-    },
-    {
-      "id": "m-1797341760873",
-      "sender": "MAGNUS",
-      "text": "Opening WhatsApp chat with Sanjana now, Sir. Message ready to send whenever you are.",
-      "timestamp": "07:05 pm"
-    },
-    {
-      "id": "u-1797341889408",
-      "sender": "USER",
-      "text": "Open Spotify",
-      "timestamp": "07:08 pm"
-    },
-    {
-      "id": "m-1797341889409",
-      "sender": "MAGNUS",
-      "text": "Launching Spotify, Sir.",
-      "timestamp": "07:08 pm"
-    },
-    {
-      "id": "u-1797341951855",
-      "sender": "USER",
-      "text": "Resume the song",
-      "timestamp": "07:09 pm"
-    },
-    {
-      "id": "m-1797341951856",
-      "sender": "MAGNUS",
-      "text": "Media playback toggled, Sir.",
-      "timestamp": "07:09 pm"
-    },
-    {
-      "id": "u-1797359736804",
-      "sender": "USER",
-      "text": "open spotify",
-      "timestamp": "12:05 am"
-    },
-    {
-      "id": "m-1797359736805",
-      "sender": "MAGNUS",
-      "text": "Launching spotify, Sir.",
-      "timestamp": "12:05 am"
-    },
-    {
       "id": "u-1797359762073",
       "sender": "USER",
       "text": "Resume the song",
@@ -247,6 +187,66 @@
       "sender": "MAGNUS",
       "text": "Media playback toggled, Sir.",
       "timestamp": "08:32 pm"
+    },
+    {
+      "id": "u-1797433635360",
+      "sender": "USER",
+      "text": "Open Cricbuzz",
+      "timestamp": "08:37 pm"
+    },
+    {
+      "id": "m-1797433635361",
+      "sender": "MAGNUS",
+      "text": "Opening cricbuzz, Sir.",
+      "timestamp": "08:37 pm"
+    },
+    {
+      "id": "u-1797433685027",
+      "sender": "USER",
+      "text": "Open Desktop",
+      "timestamp": "08:38 pm"
+    },
+    {
+      "id": "m-1797433685028",
+      "sender": "MAGNUS",
+      "text": "Launching Desktop, Sir.",
+      "timestamp": "08:38 pm"
+    },
+    {
+      "id": "u-1797433696899",
+      "sender": "USER",
+      "text": "Open Spotify",
+      "timestamp": "08:38 pm"
+    },
+    {
+      "id": "m-1797433696900",
+      "sender": "MAGNUS",
+      "text": "Launching Spotify, Sir.",
+      "timestamp": "08:38 pm"
+    },
+    {
+      "id": "u-1797433704947",
+      "sender": "USER",
+      "text": "Resume",
+      "timestamp": "08:38 pm"
+    },
+    {
+      "id": "m-1797433704948",
+      "sender": "MAGNUS",
+      "text": "Media playback toggled, Sir.",
+      "timestamp": "08:38 pm"
+    },
+    {
+      "id": "u-1797433709203",
+      "sender": "USER",
+      "text": "Pause",
+      "timestamp": "08:38 pm"
+    },
+    {
+      "id": "m-1797433709204",
+      "sender": "MAGNUS",
+      "text": "Media playback toggled, Sir.",
+      "timestamp": "08:38 pm"
     }
   ]
 }
