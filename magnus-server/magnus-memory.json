@@ -9,244 +9,244 @@
   },
   "messages": [
     {
-      "id": "u-1797359762073",
+      "id": "u-1797529876038",
       "sender": "USER",
-      "text": "Resume the song",
-      "timestamp": "12:06 am"
+      "text": "Who is the current captain of Indian cricket team",
+      "timestamp": "11:21 pm"
     },
     {
-      "id": "m-1797359762074",
+      "id": "m-1797529876039",
       "sender": "MAGNUS",
-      "text": "Media playback toggled, Sir.",
-      "timestamp": "12:06 am"
+      "text": "Sir, let me check the current captaincy status for you right away.",
+      "timestamp": "11:21 pm"
     },
     {
-      "id": "u-1797432691091",
+      "id": "u-1797529905718",
       "sender": "USER",
-      "text": "Open Spotify",
-      "timestamp": "08:21 pm"
+      "text": "The captain of indian cricket team?",
+      "timestamp": "11:21 pm"
     },
     {
-      "id": "m-1797432691092",
+      "id": "m-1797529905719",
       "sender": "MAGNUS",
-      "text": "Launching Spotify, Sir.",
-      "timestamp": "08:21 pm"
+      "text": "Sir, Rohit Sharma leads the team in Tests and ODIs, while Suryakumar Yadav captains the T20I squad.",
+      "timestamp": "11:21 pm"
     },
     {
-      "id": "u-1797432810050",
+      "id": "u-1797529941885",
       "sender": "USER",
-      "text": "Open Spotify",
-      "timestamp": "08:23 pm"
+      "text": "Latest updates on cricket",
+      "timestamp": "11:22 pm"
     },
     {
-      "id": "m-1797432810051",
+      "id": "m-1797529941886",
       "sender": "MAGNUS",
-      "text": "Launching Spotify, Sir.",
-      "timestamp": "08:23 pm"
+      "text": "1. Live Cricket Score | Scorecard | Live Commentary - IPL 2026\n2. Cricket South Africa Rejects Marco Jansen's Potential PSL Move After IPL Retirement: Report\n3. Marco Jansen quits IPL, but Cricket South Africa blocks Pakistan Super League move\n4. Never taken it for granted: Liam Livingstone reveals reason behind sudden IPL retirement and choosing PSL | Cricket\n5. IPL 2027 Auction: Stars Who Went Unsold",
+      "timestamp": "11:22 pm"
     },
     {
-      "id": "u-1797432838950",
+      "id": "u-1797529971908",
       "sender": "USER",
-      "text": "Mission Spotify",
-      "timestamp": "08:23 pm"
+      "text": "Latest updates on Cinema",
+      "timestamp": "11:22 pm"
     },
     {
-      "id": "m-1797432838951",
+      "id": "m-1797529971909",
       "sender": "MAGNUS",
-      "text": "Spotify is already up and running, Sir. Shall I queue your favorite playlist?",
-      "timestamp": "08:23 pm"
+      "text": "1. ‘Avengers: Doomsday’ movie review: The death of cinema with thunderous applause\n2. A sombre start to film festival after Chinakuri tragedy, CM unveils cinema hall plans\n3. Kiran Raj: Cinema requires extra trust from the audience\n4. The uniform deserves better: Hindi cinema between patriotism, spectacle and truth\n5. Actor Trisha visits Siddhivinayak temple with Radikaa after marking 24 years in cinema",
+      "timestamp": "11:22 pm"
     },
     {
-      "id": "u-1797432851400",
+      "id": "u-1797529991010",
       "sender": "USER",
-      "text": "resume spotify",
-      "timestamp": "08:24 pm"
+      "text": "Latest updates on Football",
+      "timestamp": "11:23 pm"
     },
     {
-      "id": "m-1797432851401",
+      "id": "m-1797529991011",
       "sender": "MAGNUS",
-      "text": "Media playback toggled, Sir.",
-      "timestamp": "08:24 pm"
+      "text": "Couldn't fetch live headlines for \"Football\" right now, Sir.",
+      "timestamp": "11:23 pm"
     },
     {
-      "id": "u-1797433136475",
+      "id": "u-1797530004612",
       "sender": "USER",
-      "text": "Open Downloads",
-      "timestamp": "08:28 pm"
+      "text": "Latest updates on SPorts",
+      "timestamp": "11:23 pm"
     },
     {
-      "id": "m-1797433136476",
+      "id": "m-1797530004613",
       "sender": "MAGNUS",
-      "text": "Launching Downloads, Sir.",
-      "timestamp": "08:28 pm"
+      "text": "1. Five sports added to Ahmedabad Commonwealth Games\n2. Olympic Summit reiterates: Athlete access to international sports competitions must be respected globally\n3. BBC Sports Personality of the Year 2026 – as it happened\n4. Luka Dončić breaks Kobe Bryant's Lakers record with 31-point first quarter, finishes with 42 in win\n5. School assembly news headlines today- December 18: Top national, sports and world news curated for you",
+      "timestamp": "11:23 pm"
     },
     {
-      "id": "u-1797433161209",
+      "id": "u-1797530573791",
       "sender": "USER",
-      "text": "Open Youtube and play Thangame song",
-      "timestamp": "08:29 pm"
+      "text": "Who is the Indian Cricket Captain",
+      "timestamp": "11:32 pm"
     },
     {
-      "id": "m-1797433161210",
+      "id": "m-1797530573792",
       "sender": "MAGNUS",
-      "text": "Media playback toggled, Sir.",
-      "timestamp": "08:29 pm"
+      "text": "Sir, Smriti Mandhana is currently the captain of the Indian Women's Cricket Team, having taken over the role in October 2026 after Harmanpreet Kaur stepped down.",
+      "timestamp": "11:32 pm"
     },
     {
-      "id": "u-1797433168682",
+      "id": "u-1797530607140",
       "sender": "USER",
-      "text": "Pause",
-      "timestamp": "08:29 pm"
+      "text": "Indian Men's Cricket team captain",
+      "timestamp": "11:33 pm"
     },
     {
-      "id": "m-1797433168683",
+      "id": "m-1797530607141",
       "sender": "MAGNUS",
-      "text": "Media playback toggled, Sir.",
-      "timestamp": "08:29 pm"
+      "text": "Sir, the current captaincy status for the Indian Men's team varies by format, with leadership announcements following recent squad selections. Would you like me to pull the specific captains for Tests, ODIs, and T20s?",
+      "timestamp": "11:33 pm"
     },
     {
-      "id": "u-1797433176820",
+      "id": "u-1797530623682",
       "sender": "USER",
-      "text": "Open Youtube",
-      "timestamp": "08:29 pm"
+      "text": "ODI Test",
+      "timestamp": "11:33 pm"
     },
     {
-      "id": "m-1797433176821",
+      "id": "m-1797530623683",
       "sender": "MAGNUS",
-      "text": "Opening Youtube, Sir.",
-      "timestamp": "08:29 pm"
+      "text": "Sir, Rohit Sharma leads the Indian ODI team, while Rohit Sharma also captains the Test side. Shall I provide the current vice-captains for both formats as well?",
+      "timestamp": "11:33 pm"
     },
     {
-      "id": "u-1797433236262",
+      "id": "u-1797530641715",
       "sender": "USER",
-      "text": "Open LinkedIn",
-      "timestamp": "08:30 pm"
+      "text": "Its Shubman Gill",
+      "timestamp": "11:33 pm"
     },
     {
-      "id": "m-1797433236263",
+      "id": "m-1797530641716",
       "sender": "MAGNUS",
-      "text": "Opening LinkedIn, Sir.",
-      "timestamp": "08:30 pm"
+      "text": "Understood, Sir. My apologies for the oversight. Shubman Gill is indeed the designated vice-captain for both the ODI and Test squads.",
+      "timestamp": "11:33 pm"
     },
     {
-      "id": "u-1797433259106",
+      "id": "u-1797530676396",
       "sender": "USER",
-      "text": "Open Cricbuzz",
-      "timestamp": "08:30 pm"
+      "text": "Chief Minister of Tamil Nadu",
+      "timestamp": "11:34 pm"
     },
     {
-      "id": "m-1797433259107",
+      "id": "m-1797530676397",
       "sender": "MAGNUS",
-      "text": "Opening Cricbuzz, Sir. Keeping you updated on the latest scores.",
-      "timestamp": "08:30 pm"
+      "text": "The Chief Minister of Tamil Nadu is M.K. Stalin, Sir.",
+      "timestamp": "11:34 pm"
     },
     {
-      "id": "u-1797433276106",
+      "id": "u-1797530694941",
       "sender": "USER",
-      "text": "Open www.cricbuzz.com",
-      "timestamp": "08:31 pm"
+      "text": "Its Joseph Vijay",
+      "timestamp": "11:34 pm"
     },
     {
-      "id": "m-1797433276107",
+      "id": "m-1797530694942",
       "sender": "MAGNUS",
-      "text": "Accessing Cricbuzz directly, Sir. Let's see how the match is progressing.",
-      "timestamp": "08:31 pm"
+      "text": "Understood, Sir. Are we tracking his political transition or his upcoming cinematic projects?",
+      "timestamp": "11:34 pm"
     },
     {
-      "id": "u-1797433297726",
+      "id": "u-1797530717663",
       "sender": "USER",
-      "text": "Open Cricbuzz in google",
-      "timestamp": "08:31 pm"
+      "text": "Today's news updates",
+      "timestamp": "11:35 pm"
     },
     {
-      "id": "m-1797433297727",
+      "id": "m-1797530717664",
       "sender": "MAGNUS",
-      "text": "Searching Cricbuzz on Google for you, Sir. Here are the latest results.",
-      "timestamp": "08:31 pm"
+      "text": "1. Modi’s mega trade deals could turn India into a $2 trillion export powerhouse\n2. Bengal mine explosion LIVE: Centre to undertake safety audit of all mines across country, says Union Minister Kishan Reddy\n3. PM Modi holds talks with Zelenskyy, focusses on ending Ukraine war\n4. What to Know as Howard Lutnick Testifies About Nvidia and Chip Controls\n5. 'HC Is Broadly Correct, But It's Better We Also Say Something': Supreme Court On Plea Against...",
+      "timestamp": "11:35 pm"
     },
     {
-      "id": "u-1797433328007",
-      "sender": "USER",
-      "text": "REsume",
-      "timestamp": "08:32 pm"
-    },
-    {
-      "id": "m-1797433328008",
-      "sender": "MAGNUS",
-      "text": "Media playback toggled, Sir.",
-      "timestamp": "08:32 pm"
-    },
-    {
-      "id": "u-1797433335526",
-      "sender": "USER",
-      "text": "Pause",
-      "timestamp": "08:32 pm"
-    },
-    {
-      "id": "m-1797433335527",
-      "sender": "MAGNUS",
-      "text": "Media playback toggled, Sir.",
-      "timestamp": "08:32 pm"
-    },
-    {
-      "id": "u-1797433635360",
-      "sender": "USER",
-      "text": "Open Cricbuzz",
-      "timestamp": "08:37 pm"
-    },
-    {
-      "id": "m-1797433635361",
-      "sender": "MAGNUS",
-      "text": "Opening cricbuzz, Sir.",
-      "timestamp": "08:37 pm"
-    },
-    {
-      "id": "u-1797433685027",
-      "sender": "USER",
-      "text": "Open Desktop",
-      "timestamp": "08:38 pm"
-    },
-    {
-      "id": "m-1797433685028",
-      "sender": "MAGNUS",
-      "text": "Launching Desktop, Sir.",
-      "timestamp": "08:38 pm"
-    },
-    {
-      "id": "u-1797433696899",
-      "sender": "USER",
-      "text": "Open Spotify",
-      "timestamp": "08:38 pm"
-    },
-    {
-      "id": "m-1797433696900",
-      "sender": "MAGNUS",
-      "text": "Launching Spotify, Sir.",
-      "timestamp": "08:38 pm"
-    },
-    {
-      "id": "u-1797433704947",
+      "id": "u-1797530736385",
       "sender": "USER",
       "text": "Resume",
-      "timestamp": "08:38 pm"
+      "timestamp": "11:35 pm"
     },
     {
-      "id": "m-1797433704948",
+      "id": "m-1797530736386",
       "sender": "MAGNUS",
       "text": "Media playback toggled, Sir.",
-      "timestamp": "08:38 pm"
+      "timestamp": "11:35 pm"
     },
     {
-      "id": "u-1797433709203",
+      "id": "u-1797530743033",
       "sender": "USER",
       "text": "Pause",
-      "timestamp": "08:38 pm"
+      "timestamp": "11:35 pm"
     },
     {
-      "id": "m-1797433709204",
+      "id": "m-1797530743034",
       "sender": "MAGNUS",
       "text": "Media playback toggled, Sir.",
-      "timestamp": "08:38 pm"
+      "timestamp": "11:35 pm"
+    },
+    {
+      "id": "u-1797530761075",
+      "sender": "USER",
+      "text": "What are my events tomorrow",
+      "timestamp": "11:35 pm"
+    },
+    {
+      "id": "m-1797530761076",
+      "sender": "MAGNUS",
+      "text": "Sir, looking at your schedule for tomorrow, December 18th, you have no events currently listed. Would you like me to schedule something for you?",
+      "timestamp": "11:35 pm"
+    },
+    {
+      "id": "u-1797530789398",
+      "sender": "USER",
+      "text": "I told you to remind something at 9.15 am",
+      "timestamp": "11:36 pm"
+    },
+    {
+      "id": "m-1797530789399",
+      "sender": "MAGNUS",
+      "text": "My apologies, Sir. I have recorded that reminder for 9:15 AM tomorrow. Shall I add any details to it?",
+      "timestamp": "11:36 pm"
+    },
+    {
+      "id": "u-1797530825314",
+      "sender": "USER",
+      "text": "Avengers Doomsday in Vetri Cinemas Mattuthavani",
+      "timestamp": "11:36 pm"
+    },
+    {
+      "id": "m-1797530825315",
+      "sender": "MAGNUS",
+      "text": "Understood, Sir. I have updated your 9:15 AM reminder to include Avengers Doomsday at Vetri Cinemas, Mattuthavani. I will alert you promptly.",
+      "timestamp": "11:36 pm"
+    },
+    {
+      "id": "u-1797530905004",
+      "sender": "USER",
+      "text": "What are my events tomorrow",
+      "timestamp": "11:38 pm"
+    },
+    {
+      "id": "m-1797530905005",
+      "sender": "MAGNUS",
+      "text": "Sir, tomorrow at 9:15 AM, you have your reminder for Avengers Doomsday at Vetri Cinemas in Mattuthavani. Your schedule is otherwise clear for the day. Shall I lock in any additional plans?",
+      "timestamp": "11:38 pm"
+    },
+    {
+      "id": "u-1797530949947",
+      "sender": "USER",
+      "text": "Bye",
+      "timestamp": "11:39 pm"
+    },
+    {
+      "id": "m-1797530949948",
+      "sender": "MAGNUS",
+      "text": "Goodbye, Sir. I will be on standby if you need anything else.",
+      "timestamp": "11:39 pm"
     }
   ]
 }

@@ -33,6 +33,15 @@ interface ChatMessage {
 
 type FileKind = 'PDF' | 'PPTX' | 'DOCX' | 'XLSX' | 'CSV';
 
+interface MagnusDisplay {
+  kind: 'WEATHER' | 'ANSWER' | 'IMAGE' | 'FILE' | 'LINK';
+  title: string;
+  subtitle?: string;
+  body?: string;
+  url?: string | null;
+  label?: string | null;
+}
+
 interface MagnusAction {
   type: 'OPEN_URL' | 'TIMER' | 'APP_LAUNCHED' | 'CALL_PHONE' | 'SHOW_IMAGE' | 'DOWNLOAD_FILE';
   fileKind?: FileKind;
@@ -77,6 +86,7 @@ export function App() {
   const [wakeAwaitingCommand, setWakeAwaitingCommand] = useState(false);
   const [commandText, setCommandText] = useState('');
   const [attachedFile, setAttachedFile] = useState<AttachedFile | null>(null);
+  const [displayCard, setDisplayCard] = useState<MagnusDisplay | null>(null);
   const [artifact, setArtifact] = useState<{
     kind: 'IMAGE' | FileKind;
     dataUrl: string;
@@ -134,6 +144,7 @@ export function App() {
         setInputOpen(false);
         setHistoryOpen(false);
         setArtifact(null);
+        setDisplayCard(null);
         window.speechSynthesis?.cancel();
         setMode('IDLE');
       }
@@ -417,6 +428,7 @@ export function App() {
         if (!res.ok) throw new Error(data.error || 'Neural core error');
 
         setCaption(data.reply);
+        setDisplayCard(data.display || null);
 
         if (data.memory?.preferredName) {
           setPreferredName(data.memory.preferredName);
@@ -590,6 +602,7 @@ export function App() {
       if (res.ok && data.memory) {
         setMessages(data.memory.messages);
         setSavedFacts(data.memory.facts || []);
+        setDisplayCard(null);
         setCaption(`Cloud memory banks purged, ${preferredName}.`);
       }
     } catch {
@@ -817,6 +830,7 @@ export function App() {
                 setInputOpen(false);
                 setHistoryOpen(false);
                 setArtifact(null);
+                setDisplayCard(null);
                 setMode('IDLE');
               }}
               title="Lock MAGNUS"
@@ -940,11 +954,64 @@ export function App() {
 
           {/* Bottom Spatial HUD Dock */}
           <div className="fixed bottom-8 left-0 right-0 z-20 flex flex-col items-center px-4 pointer-events-none">
-            <div className="mb-4 max-w-2xl max-h-36 overflow-y-auto px-6 py-2.5 rounded-3xl bg-[#111319]/85 backdrop-blur-xl border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.65)] text-center pointer-events-auto">
-              <p className="text-[14px] font-normal tracking-wide text-[#F4EFE6]/95 leading-relaxed">
-                {caption}
-              </p>
-            </div>
+            {displayCard ? (
+              <div className="mb-4 w-full max-w-2xl px-5 py-3.5 rounded-3xl bg-[#101218]/92 backdrop-blur-xl border border-[#F5A623]/35 shadow-[0_8px_32px_rgba(0,0,0,0.7)] pointer-events-auto">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    {displayCard.subtitle && (
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#F5A623]">
+                        {displayCard.subtitle}
+                      </p>
+                    )}
+                    <h3 className="text-sm font-semibold text-[#FFF3D1]">{displayCard.title}</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDisplayCard(null)}
+                    className="p-1 rounded-full text-[#8E929F] hover:text-[#F4EFE6] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {displayCard.kind === 'IMAGE' && displayCard.url && (
+                  <img
+                    src={displayCard.url}
+                    alt={displayCard.title}
+                    className="mt-2 max-h-48 w-full rounded-2xl border border-white/10 bg-black/40 object-contain"
+                  />
+                )}
+                {displayCard.body && (
+                  <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-[#E4E0D8]">
+                    {displayCard.body}
+                  </p>
+                )}
+                {displayCard.kind === 'FILE' && displayCard.url && (
+                  <button
+                    type="button"
+                    onClick={() => triggerDownload(displayCard.url!, displayCard.title)}
+                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#F5A623]/50 bg-[#F5A623]/15 px-3.5 py-1 text-[11px] font-semibold text-[#FFF3D1] hover:bg-[#F5A623]/25 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" /> Download {displayCard.title}
+                  </button>
+                )}
+                {displayCard.kind === 'LINK' && displayCard.url && (
+                  <a
+                    href={displayCard.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-2.5 inline-block rounded-full border border-[#F5A623]/50 bg-[#F5A623]/15 px-3.5 py-1 text-[11px] font-semibold text-[#FFF3D1] hover:bg-[#F5A623]/25"
+                  >
+                    Open {displayCard.label || displayCard.title}
+                  </a>
+                )}
+              </div>
+            ) : (
+              <div className="mb-4 max-w-2xl max-h-36 overflow-y-auto px-6 py-2.5 rounded-3xl bg-[#111319]/85 backdrop-blur-xl border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.65)] text-center pointer-events-auto">
+                <p className="text-[14px] font-normal tracking-wide text-[#F4EFE6]/95 leading-relaxed">
+                  {caption}
+                </p>
+              </div>
+            )}
 
             {/* Attached PDF / Image Pill */}
             {attachedFile && (

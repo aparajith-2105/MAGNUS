@@ -19,6 +19,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+const DEFAULT_CITY = process.env.DEFAULT_CITY || 'Madurai';
 
 app.use(cors());
 app.use(express.json({ limit: '25mb' }));
@@ -81,6 +82,17 @@ const EXPECTED_PASSCODE = normalizePasscode(
 function isAuthorized(req) {
   const headerCode = req.headers['x-magnus-passcode'] || req.body?.passcode || '';
   return normalizePasscode(headerCode) === EXPECTED_PASSCODE;
+}
+
+function buildDisplayPayload({ kind, title, subtitle = '', body = '', url = null, label = null }) {
+  return {
+    kind,
+    title,
+    subtitle,
+    body,
+    url,
+    label,
+  };
 }
 
 async function loadMemory() {
@@ -162,7 +174,6 @@ function findUserFile(queryName) {
       return null;
     }
 
-    // 1. Prefer exact filename match (with or without extension)
     for (const entry of entries) {
       if (entry.isFile()) {
         const lowerName = entry.name.toLowerCase();
@@ -173,14 +184,12 @@ function findUserFile(queryName) {
       }
     }
 
-    // 2. Partial filename match
     for (const entry of entries) {
       if (entry.isFile() && entry.name.toLowerCase().includes(cleanQuery)) {
         return path.join(dir, entry.name);
       }
     }
 
-    // 3. Recurse into subdirectories (skip node_modules and hidden/dot folders)
     for (const entry of entries) {
       if (
         entry.isDirectory() &&
@@ -208,61 +217,77 @@ function sendMediaKey(vkHex) {
   return runWinCommand(ps);
 }
 
-// Helper: Generate Text with Gemini Fallback Chain
-async function generateTextWithFallback(contents, systemInstruction, maxOutputTokens = 300) {
+// 5-Minute In-Memory Response Cache + 429-Resilient Model Fallback
+const responseCache = new Map();
+
+async function generateTextWithFallback(
+  contents,
+  systemInstruction,
+  maxOutputTokens = 220,
+  useSearchGrounding = false
+) {
+  const cacheKey = JSON.stringify({ contents, maxOutputTokens, useSearchGrounding });
+  const cached = responseCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < 5 * 60 * 1000) {
+    console.log('⚡ Served from 5-min cache (0 API quota used)');
+    return cached.text;
+  }
+
   const candidateModels = [
     process.env.GEMINI_MODEL,
     'gemini-3.5-flash-lite',
     'gemini-3.8-flash',
+    'gemini-3.7-flash',
     'gemini-3.6-flash',
-    'gemini-3.1-flash-lite',
   ].filter(Boolean);
 
+  const attemptModes = useSearchGrounding ? [true, false] : [false];
   let lastError = null;
-  for (const modelName of candidateModels) {
-    try {
-      const response = await ai.models.generateContent({
-        model: modelName,
-        contents,
-        config: {
+
+  for (const searchFlag of attemptModes) {
+    for (const modelName of candidateModels) {
+      try {
+        const config = {
           systemInstruction,
-          temperature: 0.7,
+          temperature: 0.5,
           maxOutputTokens,
-        },
-      });
-      const text = (response.text || '').trim();
-      if (text) return text;
-    } catch (modelErr) {
-      lastError = modelErr;
-      console.warn(
-        `⚠️ Model ${modelName} failed (${modelErr.status || modelErr.message}), trying fallback...`
-      );
+        };
+        if (searchFlag) {
+          config.tools = [{ googleSearch: {} }];
+        }
+
+        const response = await ai.models.generateContent({
+          model: modelName,
+          contents,
+          config,
+        });
+        const text = (response.text || '').trim();
+        if (text) {
+          console.log(`✅ Answered by ${modelName}${searchFlag ? ' [Search]' : ' [Standard]'}`);
+          responseCache.set(cacheKey, { text, ts: Date.now() });
+          return text;
+        }
+      } catch (modelErr) {
+        lastError = modelErr;
+        console.warn(
+          `⚠️ ${modelName} (search=${searchFlag}) failed: ${modelErr.status || modelErr.message}`
+        );
+      }
     }
   }
 
   throw lastError || new Error('All configured Gemini models returned empty output.');
 }
 
-// Helper: Generate Image via Imagen / Gemini Native Image Generation + Guaranteed Local Fallback
+// Helper: Generate Image via Verified Gemini / Nano Banana Models + Guaranteed SVG Fallback
 async function generateMagnusImage(prompt) {
-  try {
-    const imgRes = await ai.models.generateImages({
-      model: 'imagen-3.0-generate-002',
-      prompt,
-      config: {
-        numberOfImages: 1,
-        outputMimeType: 'image/png',
-      },
-    });
-    const base64 = imgRes?.generatedImages?.[0]?.image?.imageBytes;
-    if (base64) {
-      return `data:image/png;base64,${base64}`;
-    }
-  } catch {
-    console.warn('⚠️ Imagen 3 unavailable on current tier, trying Gemini native image model...');
-  }
+  const imageModels = [
+    'gemini-3.1-flash-lite-image',
+    'gemini-3.1-flash-image',
+    'gemini-nano-banana-3',
+    'gemini-nano-banana-2.1',
+  ];
 
-  const imageModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
   for (const modelName of imageModels) {
     try {
       const res = await ai.models.generateContent({
@@ -275,10 +300,13 @@ async function generateMagnusImage(prompt) {
       const parts = res?.candidates?.[0]?.content?.parts || [];
       const imgPart = parts.find((p) => p.inlineData?.data);
       if (imgPart) {
+        console.log(`✅ Image generated by ${modelName}`);
         const mime = imgPart.inlineData.mimeType || 'image/png';
         return `data:${mime};base64,${imgPart.inlineData.data}`;
       }
-    } catch {}
+    } catch (imgErr) {
+      console.warn(`⚠️ Image model ${modelName} failed: ${imgErr.status || imgErr.message}`);
+    }
   }
 
   const escaped = String(prompt)
@@ -328,7 +356,7 @@ async function generateMagnusImage(prompt) {
     <circle cx="400" cy="145" r="14" fill="#FFF3D1"/>
     <text x="400" y="212" text-anchor="middle" fill="#F5A623" font-family="Segoe UI, Arial, sans-serif" font-size="12" letter-spacing="5">M.A.G.N.U.S. VISUAL SYNTHESIS</text>
     ${svgTextLines}
-    <text x="400" y="435" text-anchor="middle" fill="#8E929F" font-family="Segoe UI, Arial, sans-serif" font-size="12">Enable Google Cloud Billing on your Gemini API key for Imagen 3 photorealistic rendering</text>
+    <text x="400" y="435" text-anchor="middle" fill="#8E929F" font-family="Segoe UI, Arial, sans-serif" font-size="12">Image model quota unavailable — local vector card rendered instead</text>
   </svg>`;
 
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
@@ -767,6 +795,63 @@ async function buildDailyBriefing(preferredName = 'Sir', facts = []) {
   return `Good day, ${preferredName}. It is ${timeStr} on ${dateStr}. ${weatherSummary} ${newsPart} ${memoryPart} All MAGNUS systems are nominal.`;
 }
 
+// Zero-Quota Live News Fetcher via Google News RSS
+async function fetchLiveNewsRss(query = '') {
+  const trimmed = query.trim();
+  const rssUrl = trimmed
+    ? `https://news.google.com/rss/search?q=${encodeURIComponent(trimmed)}&hl=en-IN&gl=IN&ceid=IN:en`
+    : 'https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en';
+
+  const rssRes = await fetch(rssUrl);
+  const xml = await rssRes.text();
+
+  const matches = [
+    ...xml.matchAll(
+      /<item>[\s\S]*?<title><!\[CDATA\[(.*?)\]\]><\/title>|<item>[\s\S]*?<title>(.*?)<\/title>/g
+    ),
+  ];
+
+  const headlines = matches
+    .slice(0, 5)
+    .map((m) => (m[1] || m[2] || '').replace(/\s+-\s+[^-]+$/, '').trim())
+    .filter(Boolean);
+
+  return headlines;
+}
+
+// Zero-Quota Live Web Context Fetcher (feeds fresh snippets to Gemini without googleSearch 429)
+async function fetchLiveContextForQuery(query) {
+  try {
+    const cleanQ = query
+      .replace(/\b(what|is|the|are|who|when|where|tell|me|about|please|magnus)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const searchUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(
+      cleanQ || query
+    )}&hl=en-IN&gl=IN&ceid=IN:en`;
+
+    const res = await fetch(searchUrl);
+    const xml = await res.text();
+    const matches = [
+      ...xml.matchAll(
+        /<item>[\s\S]*?<title><!\[CDATA\[(.*?)\]\]><\/title>[\s\S]*?<pubDate>(.*?)<\/pubDate>|<item>[\s\S]*?<title>(.*?)<\/title>[\s\S]*?<pubDate>(.*?)<\/pubDate>/g
+      ),
+    ];
+
+    return matches
+      .slice(0, 6)
+      .map((m) => {
+        const headline = (m[1] || m[3] || '').replace(/\s+-\s+[^-]+$/, '').trim();
+        const date = (m[2] || m[4] || '').replace(/\s+\+0000$/, '').trim();
+        return headline ? `- ${headline} (${date})` : '';
+      })
+      .filter(Boolean)
+      .join('\n');
+  } catch {
+    return '';
+  }
+}
+
 // Health Check
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ONLINE', cloudConnected });
@@ -856,7 +941,7 @@ app.post('/api/chat', async (req, res) => {
         },
       ];
 
-      const reply = await generateTextWithFallback(contents, systemInstruction, 650);
+      const reply = await generateTextWithFallback(contents, systemInstruction, 650, false);
       const userLog = `[Attached: ${attachment.name}] ${userPrompt}`;
 
       memory.messages.push(
@@ -865,12 +950,22 @@ app.post('/api/chat', async (req, res) => {
       );
       const updated = await saveMemory(memory);
 
-      return res.json({ reply, memory: updated, action: null });
+      return res.json({
+        reply,
+        memory: updated,
+        action: null,
+        display: buildDisplayPayload({
+          kind: 'ANSWER',
+          title: attachment.name,
+          subtitle: 'File Analysis',
+          body: reply,
+        }),
+      });
     }
 
     // 0B. Image Generation
     const imageGenMatch = message.match(
-      /^(?:generate|create|make|draw|render)\s+(?:an?\s+)?(?:image|picture|photo|illustration|artwork|wallpaper)\s+(?:of|showing|with)?\s*(.+)$/i
+      /^(?:generate|create|make|draw|render|show|display)\s+(?:me\s+)?(?:an?\s+)?(?:image|picture|photo|illustration|artwork|wallpaper)\s+(?:of|showing|with)?\s*(.+)$/i
     );
     if (imageGenMatch) {
       const visualPrompt = imageGenMatch[1].trim();
@@ -889,9 +984,17 @@ app.post('/api/chat', async (req, res) => {
         action: {
           type: 'SHOW_IMAGE',
           dataUrl: imageDataUrl,
-          filename: `magnus-${Date.now()}.svg`,
+          filename: `magnus-${Date.now()}.png`,
           label: visualPrompt,
         },
+        display: buildDisplayPayload({
+          kind: 'IMAGE',
+          title: visualPrompt,
+          subtitle: 'Generated Visual',
+          body: reply,
+          url: imageDataUrl,
+          label: visualPrompt,
+        }),
       });
     }
 
@@ -905,7 +1008,8 @@ app.post('/api/chat', async (req, res) => {
       const docText = await generateTextWithFallback(
         pdfContentPrompt,
         'You are an executive technical writer creating clean, structured PDF reports.',
-        900
+        900,
+        false
       );
       const pdfDataUrl = await createPdfBase64(topic.toUpperCase(), docText);
       const safeFileName = `${topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}.pdf`;
@@ -927,6 +1031,14 @@ app.post('/api/chat', async (req, res) => {
           filename: safeFileName,
           label: topic,
         },
+        display: buildDisplayPayload({
+          kind: 'FILE',
+          title: safeFileName,
+          subtitle: 'PDF Ready',
+          body: reply,
+          url: pdfDataUrl,
+          label: topic,
+        }),
       });
     }
 
@@ -940,7 +1052,8 @@ app.post('/api/chat', async (req, res) => {
       const rawSlides = await generateTextWithFallback(
         slidePrompt,
         'You output strictly valid JSON arrays for presentation slide decks.',
-        1000
+        1000,
+        false
       );
       const pptxDataUrl = await createPptxBase64(topic, rawSlides);
       const safeFileName = `${topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}.pptx`;
@@ -962,6 +1075,14 @@ app.post('/api/chat', async (req, res) => {
           filename: safeFileName,
           label: topic,
         },
+        display: buildDisplayPayload({
+          kind: 'FILE',
+          title: safeFileName,
+          subtitle: 'PPTX Ready',
+          body: reply,
+          url: pptxDataUrl,
+          label: topic,
+        }),
       });
     }
 
@@ -975,7 +1096,8 @@ app.post('/api/chat', async (req, res) => {
       const docText = await generateTextWithFallback(
         docPrompt,
         'You are an executive technical writer creating structured Word documents.',
-        900
+        900,
+        false
       );
       const docxDataUrl = await createDocxBase64(topic.toUpperCase(), docText);
       const safeFileName = `${topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32)}.docx`;
@@ -997,6 +1119,14 @@ app.post('/api/chat', async (req, res) => {
           filename: safeFileName,
           label: topic,
         },
+        display: buildDisplayPayload({
+          kind: 'FILE',
+          title: safeFileName,
+          subtitle: 'DOCX Ready',
+          body: reply,
+          url: docxDataUrl,
+          label: topic,
+        }),
       });
     }
 
@@ -1013,7 +1143,8 @@ app.post('/api/chat', async (req, res) => {
       const rawJson = await generateTextWithFallback(
         tablePrompt,
         'You output strictly valid JSON arrays of flat row objects for spreadsheets.',
-        1100
+        1100,
+        false
       );
       const rows = parseTableRows(rawJson);
 
@@ -1040,6 +1171,14 @@ app.post('/api/chat', async (req, res) => {
           filename: safeFileName,
           label: topic,
         },
+        display: buildDisplayPayload({
+          kind: 'FILE',
+          title: safeFileName,
+          subtitle: `${ext.toUpperCase()} Ready`,
+          body: reply,
+          url: fileDataUrl,
+          label: topic,
+        }),
       });
     }
 
@@ -1055,10 +1194,57 @@ app.post('/api/chat', async (req, res) => {
         { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: briefingText, timestamp: nowStr }
       );
       const updated = await saveMemory(memory);
-      return res.json({ reply: briefingText, memory: updated, action: null });
+      return res.json({
+        reply: briefingText,
+        memory: updated,
+        action: null,
+        display: buildDisplayPayload({
+          kind: 'ANSWER',
+          title: 'Daily Briefing',
+          subtitle: 'Live Status',
+          body: briefingText,
+        }),
+      });
     }
 
-    // 2. Live City Weather Query
+    // 1B. Zero-Quota Live News / Latest Updates (Google News RSS)
+    const newsMatch = message.match(
+      /^(?:latest|today'?s|live|recent|top|get|show)?\s*(?:news|headlines|updates)(?:\s+(?:on|about|for|in)\s+(.+))?$/i
+    );
+    if (
+      newsMatch ||
+      /\b(latest news|today'?s news|top headlines|breaking news|what'?s happening)\b/i.test(message)
+    ) {
+      const topic = newsMatch?.[1]?.trim() || '';
+      const headlines = await fetchLiveNewsRss(topic);
+      const reply =
+        headlines.length > 0
+          ? headlines.map((h, i) => `${i + 1}. ${h}`).join('\n')
+          : `Couldn't fetch live headlines${topic ? ` for "${topic}"` : ''} right now, ${title}.`;
+
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: reply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+
+      return res.json({
+        reply:
+          headlines.length > 0
+            ? `Here are the latest${topic ? ` ${topic}` : ''} headlines, ${title}.`
+            : reply,
+        memory: updated,
+        action: null,
+        display: buildDisplayPayload({
+          kind: 'ANSWER',
+          title: topic ? `Latest Updates — ${topic}` : 'Latest Headlines',
+          subtitle: 'Live RSS Feed (0 API Quota)',
+          body: reply,
+        }),
+      });
+    }
+
+    // 2. Live City Weather Query (falls back to DEFAULT_CITY if no city is named)
     const weatherMatch =
       message.match(
         /(?:weather|temperature|forecast|climate)\s+(?:in|at|for|of)\s+([a-zA-Z\s,.-]{2,45})[?!.]*$/i
@@ -1074,8 +1260,38 @@ app.post('/api/chat', async (req, res) => {
           { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: weatherReply, timestamp: nowStr }
         );
         const updated = await saveMemory(memory);
-        return res.json({ reply: weatherReply, memory: updated, action: null });
+        return res.json({
+          reply: weatherReply,
+          memory: updated,
+          action: null,
+          display: buildDisplayPayload({
+            kind: 'WEATHER',
+            title: `Weather — ${city}`,
+            subtitle: 'Live Telemetry',
+            body: weatherReply,
+          }),
+        });
       }
+    }
+
+    if (/\b(weather|temperature|forecast)\b/i.test(message)) {
+      const weatherReply = await getCityWeatherReport(DEFAULT_CITY, title);
+      memory.messages.push(
+        { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
+        { id: `m-${Date.now() + 1}`, sender: 'MAGNUS', text: weatherReply, timestamp: nowStr }
+      );
+      const updated = await saveMemory(memory);
+      return res.json({
+        reply: weatherReply,
+        memory: updated,
+        action: null,
+        display: buildDisplayPayload({
+          kind: 'WEATHER',
+          title: `Weather — ${DEFAULT_CITY}`,
+          subtitle: 'Live Telemetry',
+          body: weatherReply,
+        }),
+      });
     }
 
     // 3. Dynamic Title / Name Preference
@@ -1315,6 +1531,14 @@ app.post('/api/chat', async (req, res) => {
           reply,
           memory: updated,
           action: { type: 'OPEN_URL', url: webShortcuts[target], label: openMatch[1].trim() },
+          display: buildDisplayPayload({
+            kind: 'LINK',
+            title: openMatch[1].trim(),
+            subtitle: 'Opened URL',
+            body: reply,
+            url: webShortcuts[target],
+            label: openMatch[1].trim(),
+          }),
         });
       }
 
@@ -1416,13 +1640,22 @@ app.post('/api/chat', async (req, res) => {
           reply,
           memory: updated,
           action: { type: 'OPEN_URL', url: resolvedUrl, label: displayLabel },
+          display: buildDisplayPayload({
+            kind: 'LINK',
+            title: displayLabel,
+            subtitle: 'Opened Website',
+            body: reply,
+            url: resolvedUrl,
+            label: displayLabel,
+          }),
         });
       }
     }
 
-    // 9. Default: Gemini Neural Response with Automatic Fallback & Slim Context
+    // 9. Default: Gemini Neural Response with Zero-Quota Live Web Context
+    const todayIso = new Date().toISOString().split('T')[0];
     const recentHistory = (memory.messages || [])
-      .slice(-6)
+      .slice(-2)
       .map((m) => `${m.sender}: ${m.text}`)
       .join('\n');
 
@@ -1431,13 +1664,31 @@ app.post('/api/chat', async (req, res) => {
         ? `Saved user memory facts:\n- ${memory.facts.join('\n- ')}`
         : 'No saved user facts yet.';
 
+    const needsLiveSearch =
+      /\b(who|captain|series|playing|played|president|prime minister|ceo|latest|today|yesterday|now|current|currently|recent|news|update|updates|score|scores|match|price|cost|release|released|winner|who won|2025|2026|2027|live|right now|squad|standings|rank|ranking)\b/i.test(
+        message
+      );
+
+    const liveContext = needsLiveSearch ? await fetchLiveContextForQuery(message) : '';
+
     const systemInstruction = `You are M.A.G.N.U.S., a sleek, intelligent J.A.R.V.I.S.-style personal AI assistant built for Aparajith S.
+Today's date is ${todayIso}.
 Address the user as "${title}".
+When "LIVE WEB CONTEXT" is provided below, trust it over your older training memory to give current, accurate answers.
 Keep responses concise, sharp, natural for voice output (2 to 3 sentences unless asked for detail), and avoid heavy Markdown symbols.
+Never claim you are displaying, showing, opening, or generating an image, chart, file, or screen on the user's device—if you only have text, just answer directly in words.
 ${factsContext}`;
 
-    const prompt = `Recent conversation:\n${recentHistory}\n\nUSER: ${message}\nMAGNUS:`;
-    const reply = await generateTextWithFallback(prompt, systemInstruction, 300);
+    const prompt = `${
+      liveContext ? `LIVE WEB CONTEXT (fetched today):\n${liveContext}\n\n` : ''
+    }Recent conversation:\n${recentHistory}\n\nUSER: ${message}\nMAGNUS:`;
+
+    const reply = await generateTextWithFallback(
+      prompt,
+      systemInstruction,
+      needsLiveSearch ? 280 : 220,
+      false // Skip Gemini's googleSearch tool to avoid Free Tier 429 limits
+    );
 
     memory.messages.push(
       { id: `u-${Date.now()}`, sender: 'USER', text: message, timestamp: nowStr },
@@ -1449,6 +1700,12 @@ ${factsContext}`;
       reply,
       memory: updated,
       action: null,
+      display: buildDisplayPayload({
+        kind: 'ANSWER',
+        title: needsLiveSearch ? 'Live Briefing' : 'Neural Response',
+        subtitle: message,
+        body: reply,
+      }),
     });
   } catch (err) {
     console.error('MAGNUS Neural Core Error:', err);
